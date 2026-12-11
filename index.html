@@ -366,22 +366,37 @@
       const statusEl = document.getElementById('gsiFallbackStatus');
       const container = document.getElementById('gsiBtnContainer');
       if (!container) return;
-      container.innerHTML = '';
+      if (!clientId) {
+        if (statusEl) statusEl.textContent = 'Client ID não configurado.';
+        return;
+      }
       if (!window.google || !google.accounts || !google.accounts.id) {
-        if (statusEl) statusEl.textContent = 'Aguardando Google Identity Services...';
+        if (statusEl) statusEl.textContent = 'Carregando botão do Google...';
         setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 250);
         return;
       }
-      google.accounts.id.initialize({
-        client_id: clientId,
-        callback: handleGoogleSsoCredential,
-        auto_select: !!enableAutoSelect,
-        itp_support: true
-      });
-      google.accounts.id.renderButton(container, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
-      if (enableAutoSelect) {
-        google.accounts.id.prompt();
+      try {
+        container.innerHTML = '';
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: handleGoogleSsoCredential,
+          auto_select: !!enableAutoSelect,
+          itp_support: true
+        });
+        google.accounts.id.renderButton(container, {
+          theme: 'outline',
+          size: 'large',
+          text: 'signin_with',
+          shape: 'pill'
+        });
+        if (enableAutoSelect) {
+          google.accounts.id.prompt();
+        }
+        if (statusEl) {
+          statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Erro ao renderizar botão do Google: ' + (err && err.message ? err.message : err);
       }
-      if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
     }
 
