@@ -211,26 +211,25 @@
       <a href="health-advisor.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Health Advisor</a>
     </div>
   </header>
-
   <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1 space-y-5">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
       <div class="surface p-4 border-l-4 border-l-emerald-500">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Sobra Mensal (p/ DI &amp; Reforma)</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Sobra Mensal</div>
         <div id="fcSobraMensal" class="text-2xl font-extrabold mono text-emerald-400 mt-1">R$ 0,00</div>
         <div id="fcTaxaPoup" class="text-[11px] text-slate-400 mt-1">0% da renda</div>
       </div>
       <div class="surface p-4 border-l-4 border-l-sky-400">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Fundo Líquido Reforma (Vínculo RE)</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Fundo Líquido Reforma</div>
         <div id="fcReformaLiq" class="text-2xl font-extrabold mono text-sky-400 mt-1">R$ 0,00</div>
-        <div id="fcReformaMeta" class="text-[11px] text-slate-400 mt-1">Meta: R$ 50.000,00</div>
+        <div id="fcReformaMeta" class="text-[11px] text-slate-400 mt-1">Meta: R$ 0,00</div>
       </div>
       <div class="surface p-4 border-l-4 border-l-amber-400">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Parcela Obra (Sincronizada c/ RE)</div>
-        <div id="fcParcelaObra" class="text-2xl font-extrabold mono text-amber-300 mt-1">R$ 1.094,00</div>
-        <div class="text-[11px] text-slate-400 mt-1">Altera e é alterada pelo Real Estate Planning</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Parcela Obra</div>
+        <div id="fcParcelaObra" class="text-2xl font-extrabold mono text-amber-300 mt-1">R$ 0,00</div>
+        <div class="text-[11px] text-slate-400 mt-1">Sincronizada</div>
       </div>
       <div class="surface p-4 border-l-4 border-l-blue-500">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Patrimônio Itaú PF</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Patrimônio PF</div>
         <div id="fcPatrimonio" class="text-2xl font-extrabold mono text-white mt-1">R$ 0,00</div>
         <div id="fcPatrimonioDet" class="text-[11px] text-slate-400 mt-1">CC + DI + CDB</div>
       </div>
@@ -241,8 +240,8 @@
         <h2 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Saldos &amp; Parâmetros Base</h2>
         <div class="grid grid-cols-2 gap-2.5">
           <div><label class="block text-slate-400 mb-1">Receita Líquida (R$)</label><input id="fcRenda" type="number" step="50" class="w-full mono" onchange="updateFcBase()" /></div>
-          <div><label class="block text-slate-400 mb-1">Itaú CC (R$)</label><input id="fcCC" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
-          <div><label class="block text-slate-400 mb-1">Privilège DI (R$)</label><input id="fcDI" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">Conta Corrente (R$)</label><input id="fcCC" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">Fundo DI (R$)</label><input id="fcDI" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
           <div><label class="block text-slate-400 mb-1">CDB-DI (R$)</label><input id="fcCDB" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
           <div><label class="block text-slate-400 mb-1">Meta Reserva (R$)</label><input id="fcMetaRes" type="number" step="100" class="w-full mono" onchange="updateFcBase()" /></div>
           <div><label class="block text-slate-400 mb-1">Meta Reforma RE (R$)</label><input id="fcMetaRef" type="number" step="500" class="w-full mono" onchange="updateFcBase()" /></div>
@@ -258,33 +257,6 @@
         <div id="fcCatsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
     </div>
-
-    <!-- Extrato / Importador OFX/CSV -->
-    <div class="surface p-4 space-y-3 text-xs">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
-        <h3 class="text-sm font-extrabold text-white">Extrato &amp; Importador .OFX / .CSV</h3>
-        <label class="btn-ghost px-3 py-1 rounded-lg text-xs cursor-pointer">
-          Importar .OFX / .CSV
-          <input type="file" accept=".ofx,.csv,.txt" multiple class="hidden" onchange="importFcFiles(this.files)" />
-        </label>
-      </div>
-      <div id="fcOfxMsg" class="text-[11px] text-emerald-400 font-semibold"></div>
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-        <input id="fcTxData" type="date" class="sm:col-span-2" />
-        <select id="fcTxTipo" class="sm:col-span-2"><option value="SAIDA">Saída (-)</option><option value="ENTRADA">Entrada (+)</option></select>
-        <input id="fcTxDesc" type="text" placeholder="Descrição" class="sm:col-span-5" />
-        <input id="fcTxVal" type="number" step="0.01" placeholder="Valor R$" class="sm:col-span-2 mono" />
-        <button onclick="addFcTx()" class="btn-emerald sm:col-span-1 py-1.5 rounded-lg text-xs">+</button>
-      </div>
-      <div class="overflow-x-auto max-h-56">
-        <table class="w-full text-left text-xs">
-          <thead class="border-b border-slate-800 text-slate-400 text-[11px]">
-            <tr><th class="py-1.5">Data</th><th class="py-1.5">Descrição</th><th class="py-1.5 text-right">Valor</th></tr>
-          </thead>
-          <tbody id="tbodyFcTx" class="divide-y divide-slate-800/80"></tbody>
-        </table>
-      </div>
-    </div>
   </main>
 
   <!-- MODAL GEMINI IA -->
@@ -295,7 +267,7 @@
         <button onclick="document.getElementById('modalGemini').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
       </div>
       <div>
-        <label class="block text-slate-400 mb-1">Gemini API Key</label>
+        <label class="block text-slate-400 mb-1">Gemini API Key (salva apenas neste navegador)</label>
         <input id="inpGeminiKey" type="password" class="w-full mono" />
       </div>
       <div class="flex gap-2">
@@ -305,7 +277,7 @@
       <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
     </div>
   </div>
-</div>
+
   <script>
     const SHARED_FIN_KEY = 'personal_shared_finance_v1';
     const SHARED_RE_KEY = 'personal_shared_real_estate_v1';
@@ -315,7 +287,7 @@
     const DEFAULT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzsVicOvN7xnwg41dVCpICIoSTxY2R6fm70hRmp6GNSQopSIeIxvnwse943I3xA0OCz9Q/exec';
     const GEMINI_KEY_STORAGE = 'dungeon_mei_gemini_key';
     const SSO_SESSION_KEY = 'personal_repo_google_sso_persistent_v2';
-    const SSO_SLIDING_DAYS = 365; // Janela deslizante: renova +365 dias a cada acesso
+    const SSO_SLIDING_DAYS = 365;
     const SSO_CLIENT_KEY = 'personal_repo_oauth_client_id';
     const DEFAULT_GEMINI_KEY = '';
     const DEFAULT_CLIENT_ID = '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com';
@@ -340,13 +312,7 @@
     function persistSlidingSession(email, name) {
       const nowSec = Math.floor(Date.now() / 1000);
       const nextExp = nowSec + (SSO_SLIDING_DAYS * 86400);
-      const sess = {
-        email,
-        name: name || email,
-        lastActiveAt: nowSec,
-        rememberUntil: nextExp,
-        exp: nextExp
-      };
+      const sess = { email, name: name || email, lastActiveAt: nowSec, rememberUntil: nextExp, exp: nextExp };
       localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
       return sess;
     }
@@ -374,8 +340,6 @@
 
     function signOutGoogleSso() {
       localStorage.removeItem(SSO_SESSION_KEY);
-      localStorage.removeItem('personal_repo_google_sso_long_session_v1');
-      sessionStorage.removeItem('personal_repo_google_sso_session');
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
       const badge = document.getElementById('ssoUserBadge');
       if (badge) badge.textContent = 'Não autenticado';
@@ -393,7 +357,7 @@
       }
       if (!window.google || !google.accounts || !google.accounts.id) {
         if (statusEl) statusEl.textContent = 'Carregando botão do Google...';
-        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 250);
+        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 200);
         return;
       }
       try {
@@ -410,17 +374,193 @@
           text: 'signin_with',
           shape: 'pill'
         });
-        if (enableAutoSelect) {
-          google.accounts.id.prompt();
-        }
-        if (statusEl) {
-          statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
-        }
+        if (enableAutoSelect) google.accounts.id.prompt();
+        if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
       } catch (err) {
         if (statusEl) statusEl.textContent = 'Erro ao renderizar botão do Google: ' + (err && err.message ? err.message : err);
       }
     }
 
+    function bootGoogleSso() {
+      let isUnlocked = false;
+      try {
+        const raw = localStorage.getItem(SSO_SESSION_KEY);
+        if (raw) {
+          const sess = JSON.parse(raw);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const validUntil = sess.rememberUntil || sess.exp || 0;
+          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
+            unlockPersonalApp(persistSlidingSession(sess.email.toLowerCase().trim(), sess.name));
+            isUnlocked = true;
+          }
+        }
+      } catch (e) {}
+      const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
+      initGoogleSsoButton(savedCid, !isUnlocked);
+    }
+
+    function applyThemeMode(mode) {
+      const isLight = mode === 'light';
+      document.documentElement.classList.toggle('light-theme', isLight);
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', isLight);
+        moon.classList.toggle('hidden', !isLight);
+      }
+      localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
+    }
+
+    function toggleThemeMode() {
+      const curr = localStorage.getItem(THEME_KEY) || 'dark';
+      applyThemeMode(curr === 'dark' ? 'light' : 'dark');
+    }
+
+    const DEFAULT_FIN_STATE = {
+      rendaPF: 0, itauCC: 0, itauDI: 0, itauCDB: 0,
+      metaReserva: 10786.35, metaReforma: 50000, parcelaObraMensal: 0,
+      budgetCategories: [
+        { key: 'moradia', label: 'Moradia & Obra', fields: [{ key: 'parcela_obra', label: 'Parcela Mensal Obra', value: 0 }] },
+        { key: 'fixos', label: 'Contas Fixas', fields: [{ key: 'contas', label: 'Contas Mensais', value: 0 }] }
+      ],
+      transactions: []
+    };
+
+    const DEFAULT_RE_STATE = {
+      unidade: 'Planejamento Imobiliário', entregaChaves: '',
+      avaliacaoCaixa: 0, saldoFinanciamento: 0, taxaAA: 7.229, prazoMeses: 420,
+      amortExtraMensal: 0, metaReformaLiquida: 50000,
+      orcamentoReforma: [{ item: 'Etapa 1', estimado: 0, pago: 0 }],
+      casavivaParcelas: []
+    };
+
+    const DEFAULT_HEALTH_STATE = { avaliacoes: [], workouts: [] };
+
+    function loadFin() {
+      try { const raw = localStorage.getItem(SHARED_FIN_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_FIN_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_FIN_STATE));
+    }
+
+    function saveFin(finObj) {
+      const obraField = (finObj.budgetCategories || []).flatMap(c => c.fields || []).find(f => f.key === 'parcela_obra');
+      if (obraField) finObj.parcelaObraMensal = Number(obraField.value) || 0;
+      localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(finObj));
+      pushToSheets('finance_control', finObj);
+    }
+
+    function loadRE() {
+      try { const raw = localStorage.getItem(SHARED_RE_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_RE_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_RE_STATE));
+    }
+
+    function saveRE(reObj, syncBackToFin = true) {
+      localStorage.setItem(SHARED_RE_KEY, JSON.stringify(reObj));
+      if (syncBackToFin) {
+        const fin = loadFin();
+        fin.metaReforma = Number(reObj.metaReformaLiquida) || fin.metaReforma;
+        localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(fin));
+      }
+      pushToSheets('real_estate_planning', reObj);
+    }
+
+    function loadHealth() {
+      try { const raw = localStorage.getItem(SHARED_HEALTH_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE));
+    }
+
+    function pushToSheets(moduleKey, payloadData) {
+      const execUrl = localStorage.getItem(EXEC_URL_KEY) || DEFAULT_EXEC_URL;
+      if (!execUrl) return;
+      fetch(execUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey, data: payloadData } })
+      }).catch(() => {});
+    }
+
+    function fmtBRL(v) {
+      return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function computeLinkedFinanceSummary() {
+      const fin = loadFin();
+      const re = loadRE();
+      const totalDespesas = (fin.budgetCategories || []).reduce((s, cat) => s + (cat.fields || []).reduce((a, f) => a + (Number(f.value) || 0), 0), 0);
+      const sobraMensal = (Number(fin.rendaPF) || 0) - totalDespesas;
+      const di = Number(fin.itauDI) || 0;
+      const metaRes = Number(fin.metaReserva) || 0;
+      const reformaLiq = Math.max(0, di - metaRes);
+      const metaRef = Number(re.metaReformaLiquida) || Number(fin.metaReforma) || 0;
+      const projecaoChaves18m = di + Math.max(0, sobraMensal) * 18;
+      return { fin, re, totalDespesas, sobraMensal, di, metaRes, reformaLiq, metaRef, projecaoChaves18m };
+    }
+
+    function openGeminiModal() {
+      document.getElementById('inpGeminiKey').value = localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
+      document.getElementById('modalGemini').classList.remove('hidden');
+    }
+
+    function saveGeminiKey() {
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('inpGeminiKey').value.trim());
+      alert('Chave Gemini salva neste navegador.');
+    }
+
+    async function callGeminiPrompt(promptText) {
+      const key = (document.getElementById('inpGeminiKey')?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      });
+      const json = await resp.json();
+      return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+    }
+
+    let fin = loadFin();
+    let fcChart = null;
+
+    function updateFcBase() {
+      fin.rendaPF = parseFloat(document.getElementById('fcRenda').value) || 0;
+      fin.itauCC = parseFloat(document.getElementById('fcCC').value) || 0;
+      fin.itauDI = parseFloat(document.getElementById('fcDI').value) || 0;
+      fin.itauCDB = parseFloat(document.getElementById('fcCDB').value) || 0;
+      fin.metaReserva = parseFloat(document.getElementById('fcMetaRes').value) || 0;
+      fin.metaReforma = parseFloat(document.getElementById('fcMetaRef').value) || 0;
+      saveFin(fin);
+      renderFc();
+    }
+
+    function updateFcField(cIdx, fIdx, val) {
+      fin.budgetCategories[cIdx].fields[fIdx].value = parseFloat(val) || 0;
+      saveFin(fin);
+      renderFc();
+    }
+
+    function renderFc() {
+      fin = loadFin();
+      const sum = computeLinkedFinanceSummary();
+      document.getElementById('fcRenda').value = fin.rendaPF;
+      document.getElementById('fcCC').value = fin.itauCC;
+      document.getElementById('fcDI').value = fin.itauDI;
+      document.getElementById('fcCDB').value = fin.itauCDB;
+      document.getElementById('fcMetaRes').value = fin.metaReserva;
+      document.getElementById('fcMetaRef').value = sum.metaRef;
+
+      const poupPct = fin.rendaPF > 0 ? ((sum.sobraMensal / fin.rendaPF) * 100).toFixed(1) : '0.0';
+      document.getElementById('fcSobraMensal').textContent = fmtBRL(sum.sobraMensal);
+      document.getElementById('fcTaxaPoup').textContent = `${poupPct}% da renda mensal`;
+      document.getElementById('fcReformaLiq').textContent = fmtBRL(sum.reformaLiq);
+      document.getElementById('fcReformaMeta').textContent = `Meta RE: ${fmtBRL(sum.metaRef)}`;
+      document.getElementById('fcParcelaObra').textContent = fmtBRL(fin.parcelaObraMensal || 0);
+      document.getElementById('fcPatrimonio').textContent = fmtBRL((Number(fin.itauCC)||0) + (Number(fin.itauDI)||0) + (Number(fin.itauCDB)||0));
+      document.getElementById('fcTotalDesp').textContent = `Despesas: ${fmtBRL(sum.totalDespesas)}`;
+
+      document.getElementById('fcCatsGrid').innerHTML = fin.budgetCategories.map((cat, cIdx) => {
+        const cSum = cat.fields.reduce((a, b) => a + (Number(b.value) || 0), 0);
+        return `
+          <div class="surface-alt p-3 space-y-2">
+            <div class="flex justify-between font-bold border-b border-slate-800 pb-1">
+              <span>${cat.label}</span><span class="mono text-emerald-400">${fmtBRL(cSum)}</span>
             </div>
             ${cat.fields.map((fld, fIdx) => `
               <div class="flex items-center justify-between gap-2">
@@ -431,34 +571,6 @@
           </div>
         `;
       }).join('');
-
-      document.getElementById('tbodyFcTx').innerHTML = fin.transactions.map(t => `
-        <tr>
-          <td class="py-1.5 mono text-[11px] text-slate-400">${t.data}</td>
-          <td class="py-1.5 text-slate-200">${t.desc}</td>
-          <td class="py-1.5 text-right mono font-bold ${t.tipo === 'ENTRADA' ? 'text-emerald-400' : 'text-rose-400'}">${t.tipo === 'ENTRADA' ? '+' : '-'}${fmtBRL(t.valor)}</td>
-        </tr>
-      `).join('');
-
-      const ctx = document.getElementById('chartFcCats');
-      if (ctx && window.Chart) {
-        if (fcChart) fcChart.destroy();
-        const isLight = document.documentElement.classList.contains('light-theme');
-        Chart.defaults.color = isLight ? '#475569' : '#94a3b8';
-        fcChart = new Chart(ctx, {
-          type: 'doughnut',
-          data: {
-            labels: fin.budgetCategories.map(c => c.label),
-            datasets: [{
-              data: fin.budgetCategories.map(c => c.fields.reduce((a, b) => a + (Number(b.value) || 0), 0)),
-              backgroundColor: ['#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899'],
-              borderColor: isLight ? '#ffffff' : '#111827',
-              borderWidth: 2
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
-        });
-      }
     }
 
     async function runPageGemini() {
@@ -466,7 +578,7 @@
       box.classList.remove('hidden');
       box.textContent = 'Consultando Gemini Studio...';
       const sum = computeLinkedFinanceSummary();
-      box.textContent = await callGeminiPrompt(`Analise em português meu orçamento pessoal vinculado ao imóvel: renda ${fmtBRL(fin.rendaPF)}, despesas ${fmtBRL(sum.totalDespesas)}, sobra ${fmtBRL(sum.sobraMensal)}, DI ${fmtBRL(sum.di)}, fundo líquido reforma ${fmtBRL(sum.reformaLiq)} / ${fmtBRL(sum.metaRef)}.`);
+      box.textContent = await callGeminiPrompt(`Analise em português: renda ${fmtBRL(fin.rendaPF)}, despesas ${fmtBRL(sum.totalDespesas)}, sobra ${fmtBRL(sum.sobraMensal)}.`);
     }
 
     applyThemeMode(localStorage.getItem(THEME_KEY) || 'dark');

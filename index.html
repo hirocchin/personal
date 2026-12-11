@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
@@ -210,10 +211,8 @@
       <a href="health-advisor.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Health Advisor</a>
     </div>
   </header>
-
   <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1 space-y-6">
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Card Finance Control -->
       <a href="finance-control.html" class="surface p-5 hover:border-sky-400 transition flex flex-col justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
@@ -221,16 +220,15 @@
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Sincronizado</span>
           </div>
           <h2 class="text-base font-extrabold text-white">Finance Control</h2>
-          <p class="text-xs text-slate-400">Receita, orçamento mensal por categoria, semáforos de reserva/reforma, ritual dia 26/27 e importador OFX/CSV.</p>
+          <p class="text-xs text-slate-400">Receita, orçamento mensal por categoria, semáforos de reserva/reforma e importador OFX/CSV.</p>
         </div>
         <div class="border-t border-slate-800 pt-3 space-y-1 text-xs">
           <div class="flex justify-between"><span class="text-slate-400">Sobra Mensal:</span><strong id="idxFinSobra" class="mono text-emerald-400">R$ 0,00</strong></div>
-          <div class="flex justify-between"><span class="text-slate-400">Saldo Privilège DI:</span><strong id="idxFinDI" class="mono text-white">R$ 0,00</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Saldo DI:</span><strong id="idxFinDI" class="mono text-white">R$ 0,00</strong></div>
           <div class="text-[11px] font-bold text-sky-400 pt-1">Abrir Finance Control →</div>
         </div>
       </a>
 
-      <!-- Card Real Estate Planning -->
       <a href="real-estate-planning.html" class="surface p-5 hover:border-emerald-400 transition flex flex-col justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
@@ -238,7 +236,7 @@
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-info">Bidirecional</span>
           </div>
           <h2 class="text-base font-extrabold text-white">Real Estate Planning</h2>
-          <p class="text-xs text-slate-400">Planejamento do imóvel (Unidade 06 Home Park), parcelas Casaviva, simulador de amortização e fundo de reforma vinculado ao Finance Control.</p>
+          <p class="text-xs text-slate-400">Planejamento imobiliário, etapas de reforma, simulador de amortização e fundo vinculado.</p>
         </div>
         <div class="border-t border-slate-800 pt-3 space-y-1 text-xs">
           <div class="flex justify-between"><span class="text-slate-400">Fundo Líquido Reforma:</span><strong id="idxReLiq" class="mono text-emerald-400">R$ 0,00</strong></div>
@@ -247,7 +245,6 @@
         </div>
       </a>
 
-      <!-- Card Health Advisor -->
       <a href="health-advisor.html" class="surface p-5 hover:border-amber-400 transition flex flex-col justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
@@ -255,11 +252,11 @@
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-warn">Hevy + Balança</span>
           </div>
           <h2 class="text-base font-extrabold text-white">Health Advisor</h2>
-          <p class="text-xs text-slate-400">Histórico de balança com foto obrigatória, composição corporal, treinos importados do Hevy e análise com Gemini Studio.</p>
+          <p class="text-xs text-slate-400">Histórico de balança com foto obrigatória, composição corporal e treinos importados do Hevy.</p>
         </div>
         <div class="border-t border-slate-800 pt-3 space-y-1 text-xs">
-          <div class="flex justify-between"><span class="text-slate-400">Última Balança:</span><strong id="idxHealthPeso" class="mono text-white">73,65 kg</strong></div>
-          <div class="flex justify-between"><span class="text-slate-400">Sessões Hevy:</span><strong id="idxHealthTreinos" class="mono text-amber-300">2</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Última Balança:</span><strong id="idxHealthPeso" class="mono text-white">—</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Sessões Hevy:</span><strong id="idxHealthTreinos" class="mono text-amber-300">0 treino(s)</strong></div>
           <div class="text-[11px] font-bold text-amber-300 pt-1">Abrir Health Advisor →</div>
         </div>
       </a>
@@ -274,7 +271,7 @@
         <button onclick="document.getElementById('modalGemini').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
       </div>
       <div>
-        <label class="block text-slate-400 mb-1">Gemini API Key</label>
+        <label class="block text-slate-400 mb-1">Gemini API Key (salva apenas neste navegador)</label>
         <input id="inpGeminiKey" type="password" class="w-full mono" />
       </div>
       <div class="flex gap-2">
@@ -284,7 +281,7 @@
       <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
     </div>
   </div>
-</div>
+
   <script>
     const SHARED_FIN_KEY = 'personal_shared_finance_v1';
     const SHARED_RE_KEY = 'personal_shared_real_estate_v1';
@@ -294,7 +291,7 @@
     const DEFAULT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzsVicOvN7xnwg41dVCpICIoSTxY2R6fm70hRmp6GNSQopSIeIxvnwse943I3xA0OCz9Q/exec';
     const GEMINI_KEY_STORAGE = 'dungeon_mei_gemini_key';
     const SSO_SESSION_KEY = 'personal_repo_google_sso_persistent_v2';
-    const SSO_SLIDING_DAYS = 365; // Janela deslizante: renova +365 dias a cada acesso
+    const SSO_SLIDING_DAYS = 365;
     const SSO_CLIENT_KEY = 'personal_repo_oauth_client_id';
     const DEFAULT_GEMINI_KEY = '';
     const DEFAULT_CLIENT_ID = '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com';
@@ -319,13 +316,7 @@
     function persistSlidingSession(email, name) {
       const nowSec = Math.floor(Date.now() / 1000);
       const nextExp = nowSec + (SSO_SLIDING_DAYS * 86400);
-      const sess = {
-        email,
-        name: name || email,
-        lastActiveAt: nowSec,
-        rememberUntil: nextExp,
-        exp: nextExp
-      };
+      const sess = { email, name: name || email, lastActiveAt: nowSec, rememberUntil: nextExp, exp: nextExp };
       localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
       return sess;
     }
@@ -353,8 +344,6 @@
 
     function signOutGoogleSso() {
       localStorage.removeItem(SSO_SESSION_KEY);
-      localStorage.removeItem('personal_repo_google_sso_long_session_v1');
-      sessionStorage.removeItem('personal_repo_google_sso_session');
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
       const badge = document.getElementById('ssoUserBadge');
       if (badge) badge.textContent = 'Não autenticado';
@@ -372,7 +361,7 @@
       }
       if (!window.google || !google.accounts || !google.accounts.id) {
         if (statusEl) statusEl.textContent = 'Carregando botão do Google...';
-        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 250);
+        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 200);
         return;
       }
       try {
@@ -389,14 +378,171 @@
           text: 'signin_with',
           shape: 'pill'
         });
-        if (enableAutoSelect) {
-          google.accounts.id.prompt();
-        }
-        if (statusEl) {
-          statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
-        }
+        if (enableAutoSelect) google.accounts.id.prompt();
+        if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
       } catch (err) {
         if (statusEl) statusEl.textContent = 'Erro ao renderizar botão do Google: ' + (err && err.message ? err.message : err);
       }
     }
 
+    function bootGoogleSso() {
+      let isUnlocked = false;
+      try {
+        const raw = localStorage.getItem(SSO_SESSION_KEY);
+        if (raw) {
+          const sess = JSON.parse(raw);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const validUntil = sess.rememberUntil || sess.exp || 0;
+          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
+            unlockPersonalApp(persistSlidingSession(sess.email.toLowerCase().trim(), sess.name));
+            isUnlocked = true;
+          }
+        }
+      } catch (e) {}
+      const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
+      initGoogleSsoButton(savedCid, !isUnlocked);
+    }
+
+    function applyThemeMode(mode) {
+      const isLight = mode === 'light';
+      document.documentElement.classList.toggle('light-theme', isLight);
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', isLight);
+        moon.classList.toggle('hidden', !isLight);
+      }
+      localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
+    }
+
+    function toggleThemeMode() {
+      const curr = localStorage.getItem(THEME_KEY) || 'dark';
+      applyThemeMode(curr === 'dark' ? 'light' : 'dark');
+    }
+
+    const DEFAULT_FIN_STATE = {
+      rendaPF: 0, itauCC: 0, itauDI: 0, itauCDB: 0,
+      metaReserva: 10786.35, metaReforma: 50000, parcelaObraMensal: 0,
+      budgetCategories: [
+        { key: 'moradia', label: 'Moradia & Obra', fields: [{ key: 'parcela_obra', label: 'Parcela Mensal Obra', value: 0 }] },
+        { key: 'fixos', label: 'Contas Fixas', fields: [{ key: 'contas', label: 'Contas Mensais', value: 0 }] }
+      ],
+      transactions: []
+    };
+
+    const DEFAULT_RE_STATE = {
+      unidade: 'Planejamento Imobiliário', entregaChaves: '',
+      avaliacaoCaixa: 0, saldoFinanciamento: 0, taxaAA: 7.229, prazoMeses: 420,
+      amortExtraMensal: 0, metaReformaLiquida: 50000,
+      orcamentoReforma: [{ item: 'Etapa 1', estimado: 0, pago: 0 }],
+      casavivaParcelas: []
+    };
+
+    const DEFAULT_HEALTH_STATE = { avaliacoes: [], workouts: [] };
+
+    function loadFin() {
+      try { const raw = localStorage.getItem(SHARED_FIN_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_FIN_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_FIN_STATE));
+    }
+
+    function saveFin(finObj) {
+      const obraField = (finObj.budgetCategories || []).flatMap(c => c.fields || []).find(f => f.key === 'parcela_obra');
+      if (obraField) finObj.parcelaObraMensal = Number(obraField.value) || 0;
+      localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(finObj));
+      pushToSheets('finance_control', finObj);
+    }
+
+    function loadRE() {
+      try { const raw = localStorage.getItem(SHARED_RE_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_RE_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_RE_STATE));
+    }
+
+    function saveRE(reObj, syncBackToFin = true) {
+      localStorage.setItem(SHARED_RE_KEY, JSON.stringify(reObj));
+      if (syncBackToFin) {
+        const fin = loadFin();
+        fin.metaReforma = Number(reObj.metaReformaLiquida) || fin.metaReforma;
+        localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(fin));
+      }
+      pushToSheets('real_estate_planning', reObj);
+    }
+
+    function loadHealth() {
+      try { const raw = localStorage.getItem(SHARED_HEALTH_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE));
+    }
+
+    function pushToSheets(moduleKey, payloadData) {
+      const execUrl = localStorage.getItem(EXEC_URL_KEY) || DEFAULT_EXEC_URL;
+      if (!execUrl) return;
+      fetch(execUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey, data: payloadData } })
+      }).catch(() => {});
+    }
+
+    function fmtBRL(v) {
+      return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function computeLinkedFinanceSummary() {
+      const fin = loadFin();
+      const re = loadRE();
+      const totalDespesas = (fin.budgetCategories || []).reduce((s, cat) => s + (cat.fields || []).reduce((a, f) => a + (Number(f.value) || 0), 0), 0);
+      const sobraMensal = (Number(fin.rendaPF) || 0) - totalDespesas;
+      const di = Number(fin.itauDI) || 0;
+      const metaRes = Number(fin.metaReserva) || 0;
+      const reformaLiq = Math.max(0, di - metaRes);
+      const metaRef = Number(re.metaReformaLiquida) || Number(fin.metaReforma) || 0;
+      const projecaoChaves18m = di + Math.max(0, sobraMensal) * 18;
+      return { fin, re, totalDespesas, sobraMensal, di, metaRes, reformaLiq, metaRef, projecaoChaves18m };
+    }
+
+    function openGeminiModal() {
+      document.getElementById('inpGeminiKey').value = localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
+      document.getElementById('modalGemini').classList.remove('hidden');
+    }
+
+    function saveGeminiKey() {
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('inpGeminiKey').value.trim());
+      alert('Chave Gemini salva neste navegador.');
+    }
+
+    async function callGeminiPrompt(promptText) {
+      const key = (document.getElementById('inpGeminiKey')?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      });
+      const json = await resp.json();
+      return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+    }
+
+    function renderDashboard() {
+      const m = computeLinkedFinanceSummary();
+      const h = loadHealth();
+      const latestB = (h.avaliacoes && h.avaliacoes[0]);
+      document.getElementById('idxFinSobra').textContent = fmtBRL(m.sobraMensal);
+      document.getElementById('idxFinDI').textContent = fmtBRL(m.di);
+      document.getElementById('idxReLiq').textContent = fmtBRL(m.reformaLiq);
+      document.getElementById('idxReParcela').textContent = fmtBRL(m.fin.parcelaObraMensal || 0);
+      document.getElementById('idxHealthPeso').textContent = latestB ? `${Number(latestB.pesoKg).toFixed(2)} kg` : '—';
+      document.getElementById('idxHealthTreinos').textContent = `${(h.workouts || []).length} treino(s)`;
+    }
+
+    async function runPageGemini() {
+      const box = document.getElementById('geminiResultBox');
+      box.classList.remove('hidden');
+      box.textContent = 'Consultando Gemini Studio...';
+      const m = computeLinkedFinanceSummary();
+      box.textContent = await callGeminiPrompt(`Resuma em 3 pontos objetivos em português: sobra mensal ${fmtBRL(m.sobraMensal)}, saldo DI ${fmtBRL(m.di)}, fundo reforma ${fmtBRL(m.reformaLiq)}.`);
+    }
+
+    applyThemeMode(localStorage.getItem(THEME_KEY) || 'dark');
+    bootGoogleSso();
+    renderDashboard();
+  </script>
+</body>
+</html>

@@ -185,7 +185,7 @@
             <h1 class="text-sm sm:text-base font-extrabold text-white">Real Estate Planning</h1>
             <span id="ssoUserBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Não autenticado</span>
           </div>
-          <p class="text-[11px] text-slate-400">Planejamento do imóvel (Unidade 06 Home Park) conectado bidirecionalmente ao Finance Control</p>
+          <p class="text-[11px] text-slate-400">Planejamento imobiliário conectado bidirecionalmente ao Finance Control</p>
         </div>
       </div>
 
@@ -211,39 +211,37 @@
       <a href="health-advisor.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Health Advisor</a>
     </div>
   </header>
-
   <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1 space-y-5">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
       <div class="surface p-4 border-l-4 border-l-emerald-500">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Fundo Líquido Reforma (via Finance Control)</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Fundo Líquido Reforma</div>
         <div id="reFundoLiq" class="text-2xl font-extrabold mono text-emerald-400 mt-1">R$ 0,00</div>
-        <div id="reFundoProgresso" class="text-[11px] text-slate-400 mt-1">0% da meta de reforma</div>
+        <div id="reFundoProgresso" class="text-[11px] text-slate-400 mt-1">0% da meta</div>
       </div>
       <div class="surface p-4 border-l-4 border-l-sky-400">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Projeção DI até Chaves (Jun/2028)</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Projeção DI (18m)</div>
         <div id="reProj18m" class="text-2xl font-extrabold mono text-sky-400 mt-1">R$ 0,00</div>
         <div id="reSobraVinculada" class="text-[11px] text-slate-400 mt-1">Sobra mensal: R$ 0,00</div>
       </div>
       <div class="surface p-4 border-l-4 border-l-amber-400">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Saldo Financiamento Caixa</div>
-        <div id="reSaldoFin" class="text-2xl font-extrabold mono text-amber-300 mt-1">R$ 201.284,91</div>
-        <div id="reTaxaInfo" class="text-[11px] text-slate-400 mt-1">Avaliação: R$ 368.000,00</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Saldo Financiamento</div>
+        <div id="reSaldoFin" class="text-2xl font-extrabold mono text-amber-300 mt-1">R$ 0,00</div>
+        <div id="reTaxaInfo" class="text-[11px] text-slate-400 mt-1">—</div>
       </div>
       <div class="surface p-4 border-l-4 border-l-blue-500">
-        <div class="text-[10px] font-bold uppercase text-slate-400">Orçamento Estimado de Reforma</div>
-        <div id="reOrcTotal" class="text-2xl font-extrabold mono text-white mt-1">R$ 50.000,00</div>
-        <div id="reOrcPago" class="text-[11px] text-slate-400 mt-1">Pago até agora: R$ 0,00</div>
+        <div class="text-[10px] font-bold uppercase text-slate-400">Orçamento Reforma</div>
+        <div id="reOrcTotal" class="text-2xl font-extrabold mono text-white mt-1">R$ 0,00</div>
+        <div id="reOrcPago" class="text-[11px] text-slate-400 mt-1">Pago: R$ 0,00</div>
       </div>
     </div>
 
-    <!-- PARÂMETROS VINCULADOS AO FINANCE CONTROL -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
       <div class="surface p-4 lg:col-span-5 space-y-3">
-        <h2 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Parâmetros do Imóvel (Sincroniza c/ Finance Control)</h2>
+        <h2 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Parâmetros do Imóvel</h2>
         <div class="grid grid-cols-2 gap-2.5">
           <div><label class="block text-slate-400 mb-1">Meta Líquida Reforma (R$)</label><input id="reMetaRefInp" type="number" step="500" class="w-full mono" onchange="updateReParams()" /></div>
           <div><label class="block text-slate-400 mb-1">Parcela Mensal Obra (R$)</label><input id="reParcelaObraInp" type="number" step="10" class="w-full mono" onchange="updateReParams()" /></div>
-          <div><label class="block text-slate-400 mb-1">Saldo Caixa Financiamento (R$)</label><input id="reSaldoFinInp" type="number" step="500" class="w-full mono" onchange="updateReParams()" /></div>
+          <div><label class="block text-slate-400 mb-1">Saldo Financiamento (R$)</label><input id="reSaldoFinInp" type="number" step="500" class="w-full mono" onchange="updateReParams()" /></div>
           <div><label class="block text-slate-400 mb-1">Taxa Juros (% a.a.)</label><input id="reTaxaAAInp" type="number" step="0.01" class="w-full mono" onchange="updateReParams()" /></div>
           <div><label class="block text-slate-400 mb-1">Prazo (Meses)</label><input id="rePrazoInp" type="number" step="12" class="w-full mono" onchange="updateReParams()" /></div>
           <div><label class="block text-slate-400 mb-1">Amortização Extra/Mês (R$)</label><input id="reExtraInp" type="number" step="100" class="w-full mono" onchange="updateReParams()" /></div>
@@ -251,33 +249,19 @@
         <div class="h-44 pt-2"><canvas id="chartReAmort"></canvas></div>
       </div>
 
-      <!-- PLANILHA DE REFORMA & PLANEJAMENTO DO IMÓVEL -->
       <div class="surface p-4 lg:col-span-7 space-y-3">
         <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h3 class="text-sm font-extrabold text-white">Planilha de Etapas da Reforma &amp; Imóvel</h3>
+          <h3 class="text-sm font-extrabold text-white">Etapas da Reforma</h3>
           <button onclick="addReformaRow()" class="btn-primary px-2.5 py-1 rounded-lg text-xs">+ Etapa</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="border-b border-slate-800 text-slate-400 text-[11px]">
-              <tr><th class="py-1.5">Etapa / Item</th><th class="py-1.5 text-right">Estimado (R$)</th><th class="py-1.5 text-right">Pago (R$)</th><th class="py-1.5 text-right">Saldo</th></tr>
+              <tr><th class="py-1.5">Etapa</th><th class="py-1.5 text-right">Estimado (R$)</th><th class="py-1.5 text-right">Pago (R$)</th><th class="py-1.5 text-right">Saldo</th></tr>
             </thead>
             <tbody id="tbodyReformaEtapas" class="divide-y divide-slate-800/80"></tbody>
           </table>
         </div>
-      </div>
-    </div>
-
-    <!-- PARCELAS CASAVIVA (RENE-2026-017) -->
-    <div class="surface p-4 space-y-3 text-xs">
-      <h3 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Cronograma de Parcelas da Obra (Confissão RENE-2026-017)</h3>
-      <div class="overflow-x-auto max-h-60">
-        <table class="w-full text-left text-xs">
-          <thead class="border-b border-slate-800 text-slate-400 text-[11px]">
-            <tr><th class="py-1.5">Pago</th><th class="py-1.5">Parcela</th><th class="py-1.5">Vencimento</th><th class="py-1.5">Tipo</th><th class="py-1.5 text-right">Valor (R$)</th></tr>
-          </thead>
-          <tbody id="tbodyReParcelas" class="divide-y divide-slate-800/80"></tbody>
-        </table>
       </div>
     </div>
   </main>
@@ -290,7 +274,7 @@
         <button onclick="document.getElementById('modalGemini').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
       </div>
       <div>
-        <label class="block text-slate-400 mb-1">Gemini API Key</label>
+        <label class="block text-slate-400 mb-1">Gemini API Key (salva apenas neste navegador)</label>
         <input id="inpGeminiKey" type="password" class="w-full mono" />
       </div>
       <div class="flex gap-2">
@@ -300,7 +284,7 @@
       <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
     </div>
   </div>
-</div>
+
   <script>
     const SHARED_FIN_KEY = 'personal_shared_finance_v1';
     const SHARED_RE_KEY = 'personal_shared_real_estate_v1';
@@ -310,7 +294,7 @@
     const DEFAULT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzsVicOvN7xnwg41dVCpICIoSTxY2R6fm70hRmp6GNSQopSIeIxvnwse943I3xA0OCz9Q/exec';
     const GEMINI_KEY_STORAGE = 'dungeon_mei_gemini_key';
     const SSO_SESSION_KEY = 'personal_repo_google_sso_persistent_v2';
-    const SSO_SLIDING_DAYS = 365; // Janela deslizante: renova +365 dias a cada acesso
+    const SSO_SLIDING_DAYS = 365;
     const SSO_CLIENT_KEY = 'personal_repo_oauth_client_id';
     const DEFAULT_GEMINI_KEY = '';
     const DEFAULT_CLIENT_ID = '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com';
@@ -335,13 +319,7 @@
     function persistSlidingSession(email, name) {
       const nowSec = Math.floor(Date.now() / 1000);
       const nextExp = nowSec + (SSO_SLIDING_DAYS * 86400);
-      const sess = {
-        email,
-        name: name || email,
-        lastActiveAt: nowSec,
-        rememberUntil: nextExp,
-        exp: nextExp
-      };
+      const sess = { email, name: name || email, lastActiveAt: nowSec, rememberUntil: nextExp, exp: nextExp };
       localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
       return sess;
     }
@@ -369,8 +347,6 @@
 
     function signOutGoogleSso() {
       localStorage.removeItem(SSO_SESSION_KEY);
-      localStorage.removeItem('personal_repo_google_sso_long_session_v1');
-      sessionStorage.removeItem('personal_repo_google_sso_session');
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
       const badge = document.getElementById('ssoUserBadge');
       if (badge) badge.textContent = 'Não autenticado';
@@ -388,7 +364,7 @@
       }
       if (!window.google || !google.accounts || !google.accounts.id) {
         if (statusEl) statusEl.textContent = 'Carregando botão do Google...';
-        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 250);
+        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 200);
         return;
       }
       try {
@@ -405,14 +381,215 @@
           text: 'signin_with',
           shape: 'pill'
         });
-        if (enableAutoSelect) {
-          google.accounts.id.prompt();
-        }
-        if (statusEl) {
-          statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
-        }
+        if (enableAutoSelect) google.accounts.id.prompt();
+        if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
       } catch (err) {
         if (statusEl) statusEl.textContent = 'Erro ao renderizar botão do Google: ' + (err && err.message ? err.message : err);
       }
     }
 
+    function bootGoogleSso() {
+      let isUnlocked = false;
+      try {
+        const raw = localStorage.getItem(SSO_SESSION_KEY);
+        if (raw) {
+          const sess = JSON.parse(raw);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const validUntil = sess.rememberUntil || sess.exp || 0;
+          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
+            unlockPersonalApp(persistSlidingSession(sess.email.toLowerCase().trim(), sess.name));
+            isUnlocked = true;
+          }
+        }
+      } catch (e) {}
+      const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
+      initGoogleSsoButton(savedCid, !isUnlocked);
+    }
+
+    function applyThemeMode(mode) {
+      const isLight = mode === 'light';
+      document.documentElement.classList.toggle('light-theme', isLight);
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', isLight);
+        moon.classList.toggle('hidden', !isLight);
+      }
+      localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
+    }
+
+    function toggleThemeMode() {
+      const curr = localStorage.getItem(THEME_KEY) || 'dark';
+      applyThemeMode(curr === 'dark' ? 'light' : 'dark');
+    }
+
+    const DEFAULT_FIN_STATE = {
+      rendaPF: 0, itauCC: 0, itauDI: 0, itauCDB: 0,
+      metaReserva: 10786.35, metaReforma: 50000, parcelaObraMensal: 0,
+      budgetCategories: [
+        { key: 'moradia', label: 'Moradia & Obra', fields: [{ key: 'parcela_obra', label: 'Parcela Mensal Obra', value: 0 }] },
+        { key: 'fixos', label: 'Contas Fixas', fields: [{ key: 'contas', label: 'Contas Mensais', value: 0 }] }
+      ],
+      transactions: []
+    };
+
+    const DEFAULT_RE_STATE = {
+      unidade: 'Planejamento Imobiliário', entregaChaves: '',
+      avaliacaoCaixa: 0, saldoFinanciamento: 0, taxaAA: 7.229, prazoMeses: 420,
+      amortExtraMensal: 0, metaReformaLiquida: 50000,
+      orcamentoReforma: [{ item: 'Etapa 1', estimado: 0, pago: 0 }],
+      casavivaParcelas: []
+    };
+
+    const DEFAULT_HEALTH_STATE = { avaliacoes: [], workouts: [] };
+
+    function loadFin() {
+      try { const raw = localStorage.getItem(SHARED_FIN_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_FIN_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_FIN_STATE));
+    }
+
+    function saveFin(finObj) {
+      const obraField = (finObj.budgetCategories || []).flatMap(c => c.fields || []).find(f => f.key === 'parcela_obra');
+      if (obraField) finObj.parcelaObraMensal = Number(obraField.value) || 0;
+      localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(finObj));
+      pushToSheets('finance_control', finObj);
+    }
+
+    function loadRE() {
+      try { const raw = localStorage.getItem(SHARED_RE_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_RE_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_RE_STATE));
+    }
+
+    function saveRE(reObj, syncBackToFin = true) {
+      localStorage.setItem(SHARED_RE_KEY, JSON.stringify(reObj));
+      if (syncBackToFin) {
+        const fin = loadFin();
+        fin.metaReforma = Number(reObj.metaReformaLiquida) || fin.metaReforma;
+        localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(fin));
+      }
+      pushToSheets('real_estate_planning', reObj);
+    }
+
+    function loadHealth() {
+      try { const raw = localStorage.getItem(SHARED_HEALTH_KEY); if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE)), ...JSON.parse(raw) }; } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE));
+    }
+
+    function pushToSheets(moduleKey, payloadData) {
+      const execUrl = localStorage.getItem(EXEC_URL_KEY) || DEFAULT_EXEC_URL;
+      if (!execUrl) return;
+      fetch(execUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey, data: payloadData } })
+      }).catch(() => {});
+    }
+
+    function fmtBRL(v) {
+      return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function computeLinkedFinanceSummary() {
+      const fin = loadFin();
+      const re = loadRE();
+      const totalDespesas = (fin.budgetCategories || []).reduce((s, cat) => s + (cat.fields || []).reduce((a, f) => a + (Number(f.value) || 0), 0), 0);
+      const sobraMensal = (Number(fin.rendaPF) || 0) - totalDespesas;
+      const di = Number(fin.itauDI) || 0;
+      const metaRes = Number(fin.metaReserva) || 0;
+      const reformaLiq = Math.max(0, di - metaRes);
+      const metaRef = Number(re.metaReformaLiquida) || Number(fin.metaReforma) || 0;
+      const projecaoChaves18m = di + Math.max(0, sobraMensal) * 18;
+      return { fin, re, totalDespesas, sobraMensal, di, metaRes, reformaLiq, metaRef, projecaoChaves18m };
+    }
+
+    function openGeminiModal() {
+      document.getElementById('inpGeminiKey').value = localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
+      document.getElementById('modalGemini').classList.remove('hidden');
+    }
+
+    function saveGeminiKey() {
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('inpGeminiKey').value.trim());
+      alert('Chave Gemini salva neste navegador.');
+    }
+
+    async function callGeminiPrompt(promptText) {
+      const key = (document.getElementById('inpGeminiKey')?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      });
+      const json = await resp.json();
+      return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+    }
+
+    let re = loadRE();
+    let reChart = null;
+
+    function updateReParams() {
+      re.metaReformaLiquida = parseFloat(document.getElementById('reMetaRefInp').value) || 0;
+      re.saldoFinanciamento = parseFloat(document.getElementById('reSaldoFinInp').value) || 0;
+      re.taxaAA = parseFloat(document.getElementById('reTaxaAAInp').value) || 7.229;
+      re.prazoMeses = parseInt(document.getElementById('rePrazoInp').value, 10) || 420;
+      re.amortExtraMensal = parseFloat(document.getElementById('reExtraInp').value) || 0;
+      saveRE(re, true);
+      renderRe();
+    }
+
+    function addReformaRow() {
+      const nome = prompt('Nome da etapa:');
+      if (!nome) return;
+      re.orcamentoReforma.push({ item: nome, estimado: 0, pago: 0 });
+      saveRE(re, true);
+      renderRe();
+    }
+
+    function updateReRow(idx, field, val) {
+      re.orcamentoReforma[idx][field] = parseFloat(val) || 0;
+      saveRE(re, true);
+      renderRe();
+    }
+
+    function renderRe() {
+      re = loadRE();
+      const sum = computeLinkedFinanceSummary();
+      document.getElementById('reMetaRefInp').value = re.metaReformaLiquida;
+      document.getElementById('reParcelaObraInp').value = Number(sum.fin.parcelaObraMensal) || 0;
+      document.getElementById('reSaldoFinInp').value = re.saldoFinanciamento;
+      document.getElementById('reTaxaAAInp').value = re.taxaAA;
+      document.getElementById('rePrazoInp').value = re.prazoMeses;
+      document.getElementById('reExtraInp').value = re.amortExtraMensal;
+
+      const pctRef = Math.min(100, ((sum.reformaLiq / Math.max(1, re.metaReformaLiquida)) * 100)).toFixed(1);
+      document.getElementById('reFundoLiq').textContent = fmtBRL(sum.reformaLiq);
+      document.getElementById('reFundoProgresso').textContent = `${pctRef}% da meta de ${fmtBRL(re.metaReformaLiquida)}`;
+      document.getElementById('reProj18m').textContent = fmtBRL(sum.projecaoChaves18m);
+      document.getElementById('reSobraVinculada').textContent = `Sobra mensal: ${fmtBRL(sum.sobraMensal)}`;
+      document.getElementById('reSaldoFin').textContent = fmtBRL(re.saldoFinanciamento);
+      document.getElementById('reTaxaInfo').textContent = `${re.unidade} • ${re.taxaAA}% a.a.`;
+
+      const estSum = re.orcamentoReforma.reduce((a, b) => a + (Number(b.estimado) || 0), 0);
+      const pagoSum = re.orcamentoReforma.reduce((a, b) => a + (Number(b.pago) || 0), 0);
+      document.getElementById('reOrcTotal').textContent = fmtBRL(estSum);
+      document.getElementById('reOrcPago').textContent = `Pago: ${fmtBRL(pagoSum)}`;
+
+      document.getElementById('tbodyReformaEtapas').innerHTML = re.orcamentoReforma.map((r, idx) => {
+        const rest = Math.max(0, (Number(r.estimado) || 0) - (Number(r.pago) || 0));
+        return `<tr><td class="py-1.5 font-semibold text-white">${r.item}</td><td class="py-1.5 text-right"><input type="number" step="100" value="${r.estimado}" onchange="updateReRow(${idx}, 'estimado', this.value)" class="w-24 mono text-right py-0.5 px-1.5" /></td><td class="py-1.5 text-right"><input type="number" step="100" value="${r.pago}" onchange="updateReRow(${idx}, 'pago', this.value)" class="w-24 mono text-right py-0.5 px-1.5" /></td><td class="py-1.5 text-right mono text-emerald-400 font-bold">${fmtBRL(rest)}</td></tr>`;
+      }).join('');
+    }
+
+    async function runPageGemini() {
+      const box = document.getElementById('geminiResultBox');
+      box.classList.remove('hidden');
+      box.textContent = 'Consultando Gemini Studio...';
+      const sum = computeLinkedFinanceSummary();
+      box.textContent = await callGeminiPrompt(`Analise em português: saldo financiamento ${fmtBRL(re.saldoFinanciamento)}, sobra mensal ${fmtBRL(sum.sobraMensal)}, fundo reforma ${fmtBRL(sum.reformaLiq)}.`);
+    }
+
+    applyThemeMode(localStorage.getItem(THEME_KEY) || 'dark');
+    bootGoogleSso();
+    renderRe();
+  </script>
+</body>
+</html>
