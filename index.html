@@ -166,9 +166,7 @@
         </div>
         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-info">Google SSO</span>
       </div>
-
       <div id="ssoErrorBox" class="hidden p-2.5 rounded-lg badge-crit font-semibold"></div>
-
       <div class="surface-alt p-4 text-center space-y-2.5">
         <div class="text-slate-300 font-semibold">Entre com a conta Google autorizada</div>
         <div id="gsiBtnContainer" class="flex justify-center min-h-[40px]"></div>
@@ -184,8 +182,9 @@
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-sm sm:text-base font-extrabold text-white">Personal • Hub Central</h1>
             <span id="ssoUserBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Não autenticado</span>
+            <span id="cloudSyncBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-info">Aguardando sync...</span>
           </div>
-          <p class="text-[11px] text-slate-400">Acesso unificado a Finance Control, Real Estate Planning e Health Advisor com autenticação Google SSO</p>
+          <p class="text-[11px] text-slate-400">Sincronização contínua entre Finance Control, Real Estate Planning, Health Advisor e Google Sheets</p>
         </div>
       </div>
 
@@ -199,6 +198,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
           </svg>
         </button>
+        <button onclick="manualForceSync()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sincronizar Agora</button>
         <button onclick="openGeminiModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Gemini IA</button>
         <button onclick="signOutGoogleSso()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sair SSO</button>
       </div>
@@ -217,7 +217,7 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Finanças Pessoais</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Sincronizado</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Sync Contínuo</span>
           </div>
           <h2 class="text-base font-extrabold text-white">Finance Control</h2>
           <p class="text-xs text-slate-400">Receita, orçamento mensal por categoria, semáforos de reserva/reforma e importador OFX/CSV.</p>
@@ -271,11 +271,11 @@
         <button onclick="document.getElementById('modalGemini').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
       </div>
       <div>
-        <label class="block text-slate-400 mb-1">Gemini API Key (salva apenas neste navegador)</label>
+        <label class="block text-slate-400 mb-1">Gemini API Key (opcional — se vazio, usa a chave do Apps Script)</label>
         <input id="inpGeminiKey" type="password" class="w-full mono" />
       </div>
       <div class="flex gap-2">
-        <button onclick="saveGeminiKey()" class="btn-ghost px-3 py-1.5 rounded-lg">Salvar Key</button>
+        <button onclick="saveGeminiKey()" class="btn-ghost px-3 py-1.5 rounded-lg">Salvar Key Local</button>
         <button id="btnRunGeminiModal" onclick="runPageGemini()" class="btn-primary px-3.5 py-1.5 rounded-lg">Gerar Análise</button>
       </div>
       <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
@@ -297,6 +297,28 @@
     const DEFAULT_CLIENT_ID = '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com';
     const ALLOWED_EMAILS = ['viniomatsu@gmail.com'];
 
+    let isSyncingNow = false;
+    let lastLocalEditTs = 0;
+
+    function setSyncBadge(text, type) {
+      const el = document.getElementById('cloudSyncBadge');
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full ' + (type || 'badge-info');
+    }
+
+    function getStoredSession() {
+      try {
+        const raw = localStorage.getItem(SSO_SESSION_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+
+    function saveStoredSession(sess) {
+      localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
+    }
+
     function decodeJwtPayload(token) {
       try {
         const part = token.split('.')[1];
@@ -313,16 +335,26 @@
       el.classList.remove('hidden');
     }
 
-    function persistSlidingSession(email, name) {
+    function persistSlidingSession(email, name, extraFields = {}) {
+      const prev = getStoredSession() || {};
       const nowSec = Math.floor(Date.now() / 1000);
       const nextExp = nowSec + (SSO_SLIDING_DAYS * 86400);
-      const sess = { email, name: name || email, lastActiveAt: nowSec, rememberUntil: nextExp, exp: nextExp };
-      localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
+      const sess = {
+        ...prev,
+        email,
+        name: name || prev.name || email,
+        lastActiveAt: nowSec,
+        rememberUntil: nextExp,
+        exp: nextExp,
+        ...extraFields
+      };
+      saveStoredSession(sess);
       return sess;
     }
 
-    function handleGoogleSsoCredential(response) {
-      const payload = decodeJwtPayload(response.credential || '');
+    async function handleGoogleSsoCredential(response) {
+      const idToken = response.credential || '';
+      const payload = decodeJwtPayload(idToken);
       if (!payload || !payload.email) { showSsoError('Não foi possível ler os dados da conta Google.'); return; }
       const nowSec = Math.floor(Date.now() / 1000);
       if (payload.exp && payload.exp < nowSec) { showSsoError('Token do Google expirado. Tente novamente.'); return; }
@@ -331,8 +363,9 @@
         showSsoError(`A conta ${email} não tem permissão para acessar este repositório.`);
         return;
       }
-      const sess = persistSlidingSession(email, payload.name || email);
+      const sess = persistSlidingSession(email, payload.name || email, { idToken });
       unlockPersonalApp(sess);
+      await pullAllPersonalFromSheets(true);
     }
 
     function unlockPersonalApp(sess) {
@@ -349,6 +382,7 @@
       if (badge) badge.textContent = 'Não autenticado';
       const gate = document.getElementById('googleSsoGate');
       if (gate) gate.classList.remove('hidden');
+      setSyncBadge('Desconectado', 'badge-warn');
     }
 
     function initGoogleSsoButton(clientId, enableAutoSelect) {
@@ -379,28 +413,126 @@
           shape: 'pill'
         });
         if (enableAutoSelect) google.accounts.id.prompt();
-        if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
+        if (statusEl) statusEl.textContent = 'Sessão persistente ativada (sincroniza automaticamente a cada acesso).';
       } catch (err) {
         if (statusEl) statusEl.textContent = 'Erro ao renderizar botão do Google: ' + (err && err.message ? err.message : err);
       }
     }
 
+    async function callAppsScript(action, extraBody = {}) {
+      const execUrl = localStorage.getItem(EXEC_URL_KEY) || DEFAULT_EXEC_URL;
+      if (!execUrl) return null;
+      const sess = getStoredSession() || {};
+      const body = {
+        action,
+        idToken: sess.idToken || '',
+        sessionToken: sess.sessionToken || '',
+        ...extraBody
+      };
+      const resp = await fetch(execUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const json = await resp.json();
+      if (json && json.sessionToken) {
+        persistSlidingSession(sess.email || ALLOWED_EMAILS[0], sess.name, { sessionToken: json.sessionToken });
+      }
+      return json;
+    }
+
+    async function pullAllPersonalFromSheets(forceOverride = false) {
+      const sess = getStoredSession();
+      if (!sess || !sess.email) return;
+      if (isSyncingNow) return;
+      // Evita sobrescrever edição local feita nos últimos 4 segundos durante polling automático
+      if (!forceOverride && (Date.now() - lastLocalEditTs) < 4000) return;
+
+      isSyncingNow = true;
+      setSyncBadge('Sincronizando...', 'badge-info');
+      try {
+        const res = await callAppsScript('loadAllPersonalStates');
+        if (res && res.ok && res.states) {
+          if (res.states.finance_control) {
+            const mergedFin = { ...JSON.parse(JSON.stringify(DEFAULT_FIN_STATE)), ...res.states.finance_control };
+            localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(mergedFin));
+          }
+          if (res.states.real_estate_planning) {
+            const mergedRe = { ...JSON.parse(JSON.stringify(DEFAULT_RE_STATE)), ...res.states.real_estate_planning };
+            localStorage.setItem(SHARED_RE_KEY, JSON.stringify(mergedRe));
+          }
+          if (res.states.health_advisor) {
+            const mergedHealth = { ...JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE)), ...res.states.health_advisor };
+            localStorage.setItem(SHARED_HEALTH_KEY, JSON.stringify(mergedHealth));
+          }
+          if (typeof onRemoteStateSynced === 'function') onRemoteStateSynced();
+          const hhmm = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          setSyncBadge(`Sincronizado • ${hhmm}`, 'badge-ok');
+        } else if (res && res.needsReauth) {
+          setSyncBadge('Reautenticação necessária', 'badge-warn');
+          const gate = document.getElementById('googleSsoGate');
+          if (gate) gate.classList.remove('hidden');
+        } else {
+          setSyncBadge('Offline / Local', 'badge-warn');
+        }
+      } catch (e) {
+        setSyncBadge('Offline / Local', 'badge-warn');
+      } finally {
+        isSyncingNow = false;
+      }
+    }
+
+    function manualForceSync() {
+      pullAllPersonalFromSheets(true);
+    }
+
+    function startContinuousSyncLoop() {
+      // 1. Sincroniza periodicamente a cada 30 segundos
+      setInterval(() => {
+        if (!document.hidden) pullAllPersonalFromSheets(false);
+      }, 30000);
+
+      // 2. Sincroniza imediatamente ao voltar para a aba/janela
+      window.addEventListener('focus', () => pullAllPersonalFromSheets(false));
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pullAllPersonalFromSheets(false);
+      });
+
+      // 3. Sincroniza instantaneamente entre abas abertas no mesmo navegador
+      window.addEventListener('storage', (ev) => {
+        if ([SHARED_FIN_KEY, SHARED_RE_KEY, SHARED_HEALTH_KEY].includes(ev.key)) {
+          if (typeof onRemoteStateSynced === 'function') onRemoteStateSynced();
+        }
+        if (ev.key === SSO_SESSION_KEY && !ev.newValue) {
+          const gate = document.getElementById('googleSsoGate');
+          if (gate) gate.classList.remove('hidden');
+        }
+      });
+    }
+
     function bootGoogleSso() {
       let isUnlocked = false;
       try {
-        const raw = localStorage.getItem(SSO_SESSION_KEY);
-        if (raw) {
-          const sess = JSON.parse(raw);
+        const sess = getStoredSession();
+        if (sess) {
           const nowSec = Math.floor(Date.now() / 1000);
           const validUntil = sess.rememberUntil || sess.exp || 0;
-          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
-            unlockPersonalApp(persistSlidingSession(sess.email.toLowerCase().trim(), sess.name));
+          if (sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
+            const renewed = persistSlidingSession(sess.email.toLowerCase().trim(), sess.name);
+            unlockPersonalApp(renewed);
             isUnlocked = true;
           }
         }
       } catch (e) {}
+
       const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
       initGoogleSsoButton(savedCid, !isUnlocked);
+      startContinuousSyncLoop();
+
+      // Mesmo quando o login já estava feito desde antes, busca os dados atualizados do Sheets imediatamente!
+      if (isUnlocked) {
+        pullAllPersonalFromSheets(true);
+      }
     }
 
     function applyThemeMode(mode) {
@@ -418,6 +550,7 @@
     function toggleThemeMode() {
       const curr = localStorage.getItem(THEME_KEY) || 'dark';
       applyThemeMode(curr === 'dark' ? 'light' : 'dark');
+      if (typeof onRemoteStateSynced === 'function') onRemoteStateSynced();
     }
 
     const DEFAULT_FIN_STATE = {
@@ -446,6 +579,7 @@
     }
 
     function saveFin(finObj) {
+      lastLocalEditTs = Date.now();
       const obraField = (finObj.budgetCategories || []).flatMap(c => c.fields || []).find(f => f.key === 'parcela_obra');
       if (obraField) finObj.parcelaObraMensal = Number(obraField.value) || 0;
       localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(finObj));
@@ -458,11 +592,21 @@
     }
 
     function saveRE(reObj, syncBackToFin = true) {
+      lastLocalEditTs = Date.now();
       localStorage.setItem(SHARED_RE_KEY, JSON.stringify(reObj));
       if (syncBackToFin) {
         const fin = loadFin();
+        const primeiraMensal = (reObj.casavivaParcelas || []).find(p => p.tipo === 'Mensal Obra');
+        const novaParcela = primeiraMensal ? Number(primeiraMensal.valor) : Number(fin.parcelaObraMensal || 0);
+        fin.parcelaObraMensal = novaParcela;
+        const moradiaCat = (fin.budgetCategories || []).find(c => c.key === 'moradia');
+        if (moradiaCat) {
+          const fld = moradiaCat.fields.find(f => f.key === 'parcela_obra');
+          if (fld) fld.value = Math.round(novaParcela);
+        }
         fin.metaReforma = Number(reObj.metaReformaLiquida) || fin.metaReforma;
         localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(fin));
+        pushToSheets('finance_control', fin);
       }
       pushToSheets('real_estate_planning', reObj);
     }
@@ -472,14 +616,25 @@
       return JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE));
     }
 
-    function pushToSheets(moduleKey, payloadData) {
-      const execUrl = localStorage.getItem(EXEC_URL_KEY) || DEFAULT_EXEC_URL;
-      if (!execUrl) return;
-      fetch(execUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey, data: payloadData } })
-      }).catch(() => {});
+    function saveHealth(hObj) {
+      lastLocalEditTs = Date.now();
+      localStorage.setItem(SHARED_HEALTH_KEY, JSON.stringify(hObj));
+      pushToSheets('health_advisor', hObj);
+    }
+
+    async function pushToSheets(moduleKey, payloadData) {
+      setSyncBadge('Salvando na nuvem...', 'badge-info');
+      try {
+        const res = await callAppsScript('saveModuleState', { payload: { moduleKey, data: payloadData } });
+        if (res && res.ok) {
+          const hhmm = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          setSyncBadge(`Sincronizado • ${hhmm}`, 'badge-ok');
+        } else {
+          setSyncBadge('Salvo localmente', 'badge-warn');
+        }
+      } catch (e) {
+        setSyncBadge('Salvo localmente', 'badge-warn');
+      }
     }
 
     function fmtBRL(v) {
@@ -510,14 +665,23 @@
     }
 
     async function callGeminiPrompt(promptText) {
-      const key = (document.getElementById('inpGeminiKey')?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
-      });
-      const json = await resp.json();
-      return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+      const localKey = (document.getElementById('inpGeminiKey')?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
+      if (localKey) {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(localKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+        });
+        const json = await resp.json();
+        return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+      }
+      const serverRes = await callAppsScript('askGemini', { prompt: promptText });
+      if (serverRes && serverRes.ok) return serverRes.answer;
+      return serverRes?.error || 'Configure a GEMINI_API_KEY no Apps Script ou no modal.';
+    }
+
+    function onRemoteStateSynced() {
+      renderDashboard();
     }
 
     function renderDashboard() {
@@ -528,7 +692,7 @@
       document.getElementById('idxFinDI').textContent = fmtBRL(m.di);
       document.getElementById('idxReLiq').textContent = fmtBRL(m.reformaLiq);
       document.getElementById('idxReParcela').textContent = fmtBRL(m.fin.parcelaObraMensal || 0);
-      document.getElementById('idxHealthPeso').textContent = latestB ? `${Number(latestB.pesoKg).toFixed(2)} kg` : '—';
+      document.getElementById('idxHealthPeso').textContent = latestB ? `${Number(latestB.pesoKg).toFixed(2)} kg (${Number(latestB.gorduraPct).toFixed(1)}%)` : '—';
       document.getElementById('idxHealthTreinos').textContent = `${(h.workouts || []).length} treino(s)`;
     }
 
@@ -541,8 +705,8 @@
     }
 
     applyThemeMode(localStorage.getItem(THEME_KEY) || 'dark');
-    bootGoogleSso();
     renderDashboard();
+    bootGoogleSso();
   </script>
 </body>
 </html>
