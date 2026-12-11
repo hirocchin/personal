@@ -176,14 +176,6 @@
         <div id="gsiBtnContainer" class="flex justify-center min-h-[40px]"></div>
         <div id="gsiFallbackStatus" class="text-[11px] text-slate-400">Carregando botão do Google...</div>
       </div>
-
-      <div class="space-y-1.5 pt-1 border-t border-slate-800">
-        <label class="block text-slate-400 text-[11px]">OAuth 2.0 Client ID</label>
-        <div class="flex gap-2">
-          <input id="ssoClientIdInp" type="text" value="876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com" class="w-full mono text-[11px]" />
-          <button onclick="applyCustomClientId()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs shrink-0">Aplicar</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -211,7 +203,6 @@
           </svg>
         </button>
         <button onclick="openGeminiModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Gemini IA</button>
-        <button onclick="openSheetsConfigModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sheets (/exec)</button>
         <button onclick="signOutGoogleSso()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sair SSO</button>
       </div>
     </div>
@@ -474,23 +465,7 @@
       <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
     </div>
   </div>
-
-  <!-- MODAL CONEXÃO APPS SCRIPT (/exec) -->
-  <div id="modalSheets" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-    <div class="surface max-w-md w-full p-5 space-y-3 text-xs">
-      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-        <h3 class="text-sm font-extrabold text-white">Sincronização Google Sheets (/exec)</h3>
-        <button onclick="document.getElementById('modalSheets').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
-      </div>
-      <div>
-        <label class="block text-slate-400 mb-1">URL do Web App (.../exec)</label>
-        <input id="inpExecUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full mono" />
-      </div>
-      <div class="flex gap-2 justify-end">
-        <button onclick="saveExecUrl()" class="btn-primary px-3.5 py-1.5 rounded-lg">Salvar &amp; Sincronizar</button>
-      </div>
-    </div>
-  </div>
+</div>
 
   <script>
     const SHARED_FIN_KEY = 'personal_shared_finance_v1';
@@ -499,6 +474,7 @@
     const STATE_KEY = SHARED_HEALTH_KEY;
     const THEME_KEY = 'dungeon_mei_theme_mode';
     const EXEC_URL_KEY = 'dungeon_mei_exec_url';
+    const DEFAULT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzsVicOvN7xnwg41dVCpICIoSTxY2R6fm70hRmp6GNSQopSIeIxvnwse943I3xA0OCz9Q/exec';
     const GEMINI_KEY_STORAGE = 'dungeon_mei_gemini_key';
     const SSO_SESSION_KEY = 'personal_repo_google_sso_persistent_v2';
     const SSO_SLIDING_DAYS = 365; // Janela deslizante: renova +365 dias a cada acesso
@@ -592,310 +568,6 @@
       if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
     }
 
-    function applyCustomClientId() {
-      const cid = (document.getElementById('ssoClientIdInp').value || '').trim();
-      if (!cid) return;
-      localStorage.setItem(SSO_CLIENT_KEY, cid);
-      initGoogleSsoButton(cid, false);
-    }
-
-    function bootGoogleSso() {
-      let isUnlocked = false;
-      try {
-        const raw = localStorage.getItem(SSO_SESSION_KEY)
-          || localStorage.getItem('personal_repo_google_sso_long_session_v1')
-          || sessionStorage.getItem('personal_repo_google_sso_session');
-        if (raw) {
-          const sess = JSON.parse(raw);
-          const nowSec = Math.floor(Date.now() / 1000);
-          const validUntil = sess.rememberUntil || sess.exp || 0;
-          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
-            // Sliding expiration: renova por mais 365 dias a cada abertura
-            const renewed = persistSlidingSession(sess.email.toLowerCase().trim(), sess.name);
-            unlockPersonalApp(renewed);
-            isUnlocked = true;
-          }
-        }
-      } catch (e) {}
-
-      // Sincroniza logout/login entre abas abertas em tempo real
-      window.addEventListener('storage', (ev) => {
-        if (ev.key === SSO_SESSION_KEY) {
-          if (!ev.newValue) {
-            const gate = document.getElementById('googleSsoGate');
-            if (gate) gate.classList.remove('hidden');
-          } else {
-            try { unlockPersonalApp(JSON.parse(ev.newValue)); } catch (e) {}
-          }
-        }
-      });
-
-      const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
-      const inp = document.getElementById('ssoClientIdInp');
-      if (inp) inp.value = savedCid;
-      initGoogleSsoButton(savedCid, !isUnlocked);
-    }
-
-    function applyThemeMode(mode) {
-      const isLight = mode === 'light';
-      document.documentElement.classList.toggle('light-theme', isLight);
-      const sun = document.getElementById('iconSun');
-      const moon = document.getElementById('iconMoon');
-      if (sun && moon) {
-        sun.classList.toggle('hidden', isLight);
-        moon.classList.toggle('hidden', !isLight);
-      }
-      localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
-    }
-
-    function toggleThemeMode() {
-      const curr = localStorage.getItem(THEME_KEY) || 'dark';
-      applyThemeMode(curr === 'dark' ? 'light' : 'dark');
-      renderAll();
-    }
-
-    const DEFAULT_DATA = {
-      avaliacoes: [
-        {
-          id: 'bio-1',
-          dataHora: '2026-11-25 22:19',
-          pesoKg: 73.65,
-          gorduraPct: 20.9,
-          mmePct: 42.0,
-          visceral: 8.0,
-          aguaPct: 55.1,
-          proteinaPct: 20.4,
-          condicao: 'Fora do Jejum',
-          obs: 'Comparado a 25/01/2026 (-4,1 kg). IMC 24,3 • TMB 1.675,5 kcal • LBM 58,27 kg.',
-          imgDataUrl: ''
-        }
-      ],
-      workouts: [
-        {
-          id: 'w-1',
-          data: '2026-12-07',
-          titulo: 'Upper / Full Body • Foco Superiores',
-          resumo: 'Supino Inclinado, Remada Halter, Elevação Lateral Polia, Tríceps Testa',
-          sets: 22,
-          volumeKg: 8450
-        },
-        {
-          id: 'w-2',
-          data: '2026-12-09',
-          titulo: 'Lower / Full Body • Foco Inferiores',
-          resumo: 'Leg Press, Stiff Halteres, Cadeira Flexora, Cadeira Extensora, Panturrilha',
-          sets: 20,
-          volumeKg: 11200
-        }
-      ]
-    };
-
-    let data = loadData();
-    let pendingImgDataUrl = '';
-    let charts = {};
-
-    function loadData() {
-      try {
-        const raw = localStorage.getItem(STATE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          return {
-            avaliacoes: Array.isArray(parsed.avaliacoes) && parsed.avaliacoes.length ? parsed.avaliacoes : DEFAULT_DATA.avaliacoes,
-            workouts: Array.isArray(parsed.workouts) ? parsed.workouts : DEFAULT_DATA.workouts
-          };
-        }
-      } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_DATA));
-    }
-
-    function saveData() {
-      localStorage.setItem(STATE_KEY, JSON.stringify(data));
-      const execUrl = localStorage.getItem(EXEC_URL_KEY);
-      if (execUrl) {
-        fetch(execUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey: 'corpo_hevy', data } })
-        }).catch(() => {});
-      }
-    }
-
-    function switchSection(sec) {
-      ['balanca', 'hevy'].forEach(id => {
-        document.getElementById('sec-' + id).classList.toggle('hidden', id !== sec);
-        document.getElementById('pill-' + id).classList.toggle('active', id === sec);
-      });
-      renderAll();
-    }
-
-    function handleBioImagePick(fileList) {
-      const file = fileList && fileList[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(ev) {
-        const img = new Image();
-        img.onload = function() {
-          const maxW = 900;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingImgDataUrl = canvas.toDataURL('image/jpeg', 0.78);
-          document.getElementById('bioImgThumb').src = pendingImgDataUrl;
-          document.getElementById('bioImgMeta').textContent = `Pronta (${canvas.width}×${canvas.height}px)`;
-          document.getElementById('bioImgPreviewWrap').classList.remove('hidden');
-          document.getElementById('bioFormErr').classList.add('hidden');
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function addBioEntry() {
-      const errBox = document.getElementById('bioFormErr');
-      if (!pendingImgDataUrl) {
-        errBox.textContent = 'Anexe a foto da balança antes de salvar a medição.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-      errBox.classList.add('hidden');
-
-      const entry = {
-        id: 'bio-' + Date.now(),
-        dataHora: document.getElementById('bioDataHora').value.trim() || new Date().toLocaleString('pt-BR'),
-        pesoKg: parseFloat(document.getElementById('bioPeso').value) || 73.65,
-        gorduraPct: parseFloat(document.getElementById('bioGordura').value) || 20.9,
-        mmePct: parseFloat(document.getElementById('bioMme').value) || 42.0,
-        visceral: parseFloat(document.getElementById('bioVisceral').value) || 8.0,
-        aguaPct: parseFloat(document.getElementById('bioAgua').value) || 55.1,
-        proteinaPct: parseFloat(document.getElementById('bioProteina').value) || 20.4,
-        condicao: document.getElementById('bioCondicaoSel').value,
-        obs: document.getElementById('bioObsInp').value.trim(),
-        imgDataUrl: pendingImgDataUrl
-      };
-
-      data.avaliacoes.unshift(entry);
-      pendingImgDataUrl = '';
-      document.getElementById('bioImgInput').value = '';
-      document.getElementById('bioImgPreviewWrap').classList.add('hidden');
-      document.getElementById('bioObsInp').value = '';
-      saveData();
-      renderAll();
-    }
-
-    function removeBioEntry(idx) {
-      data.avaliacoes.splice(idx, 1);
-      saveData();
-      renderAll();
-    }
-
-    function openLightbox(src, title) {
-      document.getElementById('lightboxImg').src = src;
-      document.getElementById('lightboxTitle').textContent = title;
-      document.getElementById('lightboxModal').classList.remove('hidden');
-    }
-
-    function closeLightbox() {
-      document.getElementById('lightboxModal').classList.add('hidden');
-    }
-
-    function importHevyCsv(fileList) {
-      const f = fileList && fileList[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = function(ev) {
-        const lines = String(ev.target.result || '').split(/\r?\n/).filter(l => l.trim());
-        if (lines.length < 2) return;
-        const sep = lines[0].includes(';') ? ';' : ',';
-        const headers = lines[0].split(sep).map(h => h.replace(/"/g, '').trim().toLowerCase());
-        const idxTitle = headers.findIndex(h => h.includes('title'));
-        const idxDate = headers.findIndex(h => h.includes('start_time') || h.includes('date'));
-        const idxEx = headers.findIndex(h => h.includes('exercise_title') || h.includes('exercise'));
-        const idxW = headers.findIndex(h => h.includes('weight_kg') || h.includes('weight'));
-        const idxR = headers.findIndex(h => h.includes('reps'));
-
-        const grouped = {};
-        for (let i = 1; i < lines.length; i++) {
-          const cols = lines[i].split(sep).map(c => c.replace(/"/g, '').trim());
-          const titulo = (idxTitle >= 0 ? cols[idxTitle] : '') || 'Treino Hevy';
-          const dtRaw = (idxDate >= 0 ? cols[idxDate] : '') || new Date().toISOString().slice(0, 10);
-          const dt = dtRaw.slice(0, 10);
-          const ex = (idxEx >= 0 ? cols[idxEx] : '') || 'Exercício';
-          const w = parseFloat((idxW >= 0 ? cols[idxW] : '0').replace(',', '.')) || 0;
-          const r = parseFloat((idxR >= 0 ? cols[idxR] : '0').replace(',', '.')) || 0;
-          const key = `${dt}__${titulo}`;
-          if (!grouped[key]) grouped[key] = { id: 'hv-' + Date.now() + '-' + i, data: dt, titulo, exSet: new Set(), sets: 0, volumeKg: 0 };
-          grouped[key].exSet.add(ex);
-          grouped[key].sets += 1;
-          grouped[key].volumeKg += (w * r);
-        }
-
-        const newSessions = Object.values(grouped).map(g => ({
-          id: g.id,
-          data: g.data,
-          titulo: g.titulo,
-          resumo: Array.from(g.exSet).slice(0, 5).join(', '),
-          sets: g.sets,
-          volumeKg: Math.round(g.volumeKg)
-        }));
-
-        data.workouts = [...newSessions, ...data.workouts];
-        document.getElementById('hevyCsvFeedback').textContent = `${newSessions.length} sessão(ões) importada(s) do CSV do Hevy.`;
-        saveData();
-        renderAll();
-      };
-      reader.readAsText(f);
-    }
-
-    function addManualWorkout() {
-      const titulo = document.getElementById('hvTituloInp').value.trim();
-      const dt = document.getElementById('hvDataInp').value || new Date().toISOString().slice(0, 10);
-      const vol = parseFloat(document.getElementById('hvVolInp').value) || 0;
-      const sets = parseInt(document.getElementById('hvSeriesInp').value, 10) || 12;
-      if (!titulo || vol <= 0) return;
-
-      data.workouts.unshift({
-        id: 'w-' + Date.now(),
-        data: dt,
-        titulo,
-        resumo: 'Sessão registrada manualmente',
-        sets,
-        volumeKg: Math.round(vol)
-      });
-      document.getElementById('hvTituloInp').value = '';
-      document.getElementById('hvVolInp').value = '';
-      document.getElementById('hvSeriesInp').value = '';
-      saveData();
-      renderAll();
-    }
-
-    function removeWorkout(idx) {
-      data.workouts.splice(idx, 1);
-      saveData();
-      renderAll();
-    }
-
-    function clearWorkouts() {
-      data.workouts = [];
-      saveData();
-      renderAll();
-    }
-
-    function renderAll() {
-      const list = data.avaliacoes;
-      const latest = list[0] || DEFAULT_DATA.avaliacoes[0];
-      const prev = list[1];
-      const deltaKg = prev ? (latest.pesoKg - prev.pesoKg) : -4.1;
-
-      document.getElementById('kpiPesoAtual').textContent = `${Number(latest.pesoKg).toFixed(2)} kg`;
-      document.getElementById('kpiPesoDelta').textContent = `Variação: ${deltaKg >= 0 ? '+' : ''}${deltaKg.toFixed(2)} kg vs. medição anterior`;
-      document.getElementById('kpiGorduraVisceral').textContent = `${Number(latest.gorduraPct).toFixed(1)}% • Visc ${Number(latest.visceral).toFixed(1)}`;
-      document.getElementById('kpiMmeAtual').textContent = `${Number(latest.mmePct).toFixed(1)}%`;
-      document.getElementById('kpiTotalMedicoes').textContent = String(list.length);
-      document.getElementById('kpiUltimaMedicaoData').textContent = `Última: ${latest.dataHora}`;
-
-      document.getElementById('alvoNutriBox').innerHTML = `
         <div class="font-bold text-white">Referências Práticas (Composição &amp; Treino):</div>
         <div>• <strong>Proteína &amp; Água:</strong> ~${Math.round(latest.pesoKg * 1.9)}g proteína/dia e ~${(latest.pesoKg * 0.038).toFixed(1)}L água/dia; priorize medições matinais em jejum.</div>
         <div>• <strong>Cardio &amp; Força:</strong> manter treino 3×/semana fora do pico (17h–20h) + 2–3 sessões moderadas para reduzir gordura e visceral.</div>
@@ -1015,18 +687,6 @@
       } catch (e) {
         box.textContent = 'Erro: ' + e.message;
       }
-    }
-
-    function openSheetsConfigModal() {
-      document.getElementById('inpExecUrl').value = localStorage.getItem(EXEC_URL_KEY) || '';
-      document.getElementById('modalSheets').classList.remove('hidden');
-    }
-
-    function saveExecUrl() {
-      localStorage.setItem(EXEC_URL_KEY, document.getElementById('inpExecUrl').value.trim());
-      document.getElementById('modalSheets').classList.add('hidden');
-      saveData();
-      alert('URL /exec salva.');
     }
 
     function exportJsonSnapshot() {
