@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Health Advisor • Personal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-card: #111827;
+      --bg-card-alt: #0f172a;
+      --bg-header: rgba(2, 6, 23, 0.95);
+      --bg-input: #0b1120;
+      --border-subtle: #1f2937;
+      --border-input: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --btn-ghost-bg: #1e293b;
+      --btn-ghost-fg: #e2e8f0;
+      --btn-ghost-bd: #334155;
+      --btn-ghost-hover-bg: #334155;
+      --btn-ghost-hover-fg: #ffffff;
+      --pill-bg: #111827;
+      --pill-fg: #94a3b8;
+      --pill-hover-bg: #1e293b;
+      --pill-hover-fg: #f8fafc;
+      --pill-active-bg: #f8fafc;
+      --pill-active-fg: #090d16;
+    }
+    html.light-theme {
+      --bg-app: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-card-alt: #f1f5f9;
+      --bg-header: rgba(255, 255, 255, 0.95);
+      --bg-input: #ffffff;
+      --border-subtle: #e2e8f0;
+      --border-input: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --btn-ghost-bg: #f1f5f9;
+      --btn-ghost-fg: #1e293b;
+      --btn-ghost-bd: #cbd5e1;
+      --btn-ghost-hover-bg: #e2e8f0;
+      --btn-ghost-hover-fg: #0f172a;
+      --pill-bg: #ffffff;
+      --pill-fg: #475569;
+      --pill-hover-bg: #f1f5f9;
+      --pill-hover-fg: #0f172a;
+      --pill-active-bg: #0f172a;
+      --pill-active-fg: #ffffff;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .surface {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.85rem;
+    }
+    .surface-alt {
+      background-color: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.75rem;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="password"],
+    select,
+    textarea {
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-input);
+      border-radius: 0.5rem;
+      padding: 0.38rem 0.6rem;
+      font-size: 0.82rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+    }
+    .btn-primary {
+      background-color: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-primary:hover { background-color: #1d4ed8; color: #ffffff; }
+    .btn-emerald {
+      background-color: #059669;
+      color: #ffffff;
+      font-weight: 700;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-emerald:hover { background-color: #047857; color: #ffffff; }
+    .btn-ghost {
+      background-color: var(--btn-ghost-bg);
+      color: var(--btn-ghost-fg);
+      border: 1px solid var(--btn-ghost-bd);
+      font-weight: 600;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      background-color: var(--btn-ghost-hover-bg);
+      color: var(--btn-ghost-hover-fg);
+      border-color: var(--btn-ghost-bd);
+    }
+    .tab-pill {
+      background-color: var(--pill-bg);
+      color: var(--pill-fg);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.15s ease;
+    }
+    .tab-pill:hover { background-color: var(--pill-hover-bg); color: var(--pill-hover-fg); }
+    .tab-pill.active {
+      background-color: var(--pill-active-bg);
+      color: var(--pill-active-fg);
+      border-color: var(--pill-active-bg);
+      font-weight: 800;
+    }
+    html.light-theme header { background-color: var(--bg-header); border-color: var(--border-subtle); }
+    html.light-theme .text-white { color: #0f172a !important; }
+    html.light-theme .btn-primary,
+    html.light-theme .btn-primary:hover,
+    html.light-theme .btn-emerald,
+    html.light-theme .btn-emerald:hover,
+    html.light-theme .tab-pill.active,
+    html.light-theme .bg-red-600 { color: #ffffff !important; }
+    html.light-theme .text-slate-200,
+    html.light-theme .text-slate-300 { color: #334155 !important; }
+    html.light-theme .text-slate-400 { color: #64748b !important; }
+    html.light-theme .bg-slate-950 { background-color: #f1f5f9 !important; }
+    html.light-theme .border-slate-800 { border-color: #e2e8f0 !important; }
+    html.light-theme .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #e2e8f0 !important; }
+    html.light-theme .text-emerald-400 { color: #047857 !important; }
+    html.light-theme .text-sky-400,
+    html.light-theme .text-sky-300 { color: #0369a1 !important; }
+    html.light-theme .text-amber-300 { color: #b45309 !important; }
+    html.light-theme .text-rose-400,
+    html.light-theme .text-red-400 { color: #be123c !important; }
+    .badge-ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-warn { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-crit { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-info { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    html.light-theme .badge-ok { background: #dcfce7; color: #166534; border-color: #86efac; }
+    html.light-theme .badge-warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    html.light-theme .badge-crit { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    html.light-theme .badge-info { background: #e0f2fe; color: #075985; border-color: #7dd3fc; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- GATE DE AUTENTICAÇÃO GOOGLE SSO -->
+  <div id="googleSsoGate" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface max-w-md w-full p-6 space-y-4 text-xs shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-white">Acesso Restrito • Conta Google</h2>
+          <p class="text-[11px] text-slate-400">Repositório Personal • Health Advisor</p>
+        </div>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-info">Google SSO</span>
+      </div>
+
+      <div id="ssoErrorBox" class="hidden p-2.5 rounded-lg badge-crit font-semibold"></div>
+
+      <div class="surface-alt p-4 text-center space-y-2.5">
+        <div class="text-slate-300 font-semibold">Entre com a conta Google autorizada</div>
+        <div id="gsiBtnContainer" class="flex justify-center min-h-[40px]"></div>
+        <div id="gsiFallbackStatus" class="text-[11px] text-slate-400">Carregando botão do Google...</div>
+      </div>
+
+      <div class="space-y-1.5 pt-1 border-t border-slate-800">
+        <label class="block text-slate-400 text-[11px]">OAuth 2.0 Client ID</label>
+        <div class="flex gap-2">
+          <input id="ssoClientIdInp" type="text" value="876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com" class="w-full mono text-[11px]" />
+          <button onclick="applyCustomClientId()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs shrink-0">Aplicar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xs">P</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-extrabold text-white">Health Advisor</h1>
+            <span id="ssoUserBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Não autenticado</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Histórico de balança com foto obrigatória, treinos Hevy e orientações práticas</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnThemeToggle" onclick="toggleThemeMode()" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro" class="btn-ghost p-2 rounded-lg flex items-center justify-center">
+          <svg id="iconSun" class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <svg id="iconMoon" class="w-4 h-4 text-slate-700 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+          </svg>
+        </button>
+        <button onclick="openGeminiModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Gemini IA</button>
+        <button onclick="openSheetsConfigModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sheets (/exec)</button>
+        <button onclick="signOutGoogleSso()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sair SSO</button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 pb-2.5 flex gap-2 overflow-x-auto">
+      <a href="index.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Dashboard Personal</a>
+      <a href="finance-control.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Finance Control</a>
+      <a href="real-estate-planning.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Real Estate Planning</a>
+      <a href="health-advisor.html" class="tab-pill active px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Health Advisor</a>
+    </div>
+  </header>
+
+  <!-- LIGHTBOX IMAGEM -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4" onclick="closeLightbox()">
+    <div class="surface max-w-2xl w-full p-3 space-y-2" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center px-2">
+        <span id="lightboxTitle" class="text-xs font-bold text-white">Registro de Balança</span>
+        <button onclick="closeLightbox()" class="btn-ghost px-2.5 py-1 rounded-lg text-xs">Fechar</button>
+      </div>
+      <img id="lightboxImg" src="" alt="Registro de Balança" class="w-full max-h-[75vh] object-contain rounded-xl bg-slate-950" />
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1 space-y-5">
+
+    <!-- ================================================================== -->
+    <!-- ABA 1: HISTÓRICO DE BALANÇA & COMPOSIÇÃO CORPORAL                 -->
+    <!-- ================================================================== -->
+    <section id="sec-balanca" class="space-y-5">
+
+      <!-- 4 KPIs CORPORAIS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="surface p-4 border-l-4 border-l-emerald-500">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Peso Atual (Balança)</div>
+          <div id="kpiPesoAtual" class="text-2xl font-extrabold mono text-white mt-1">73,65 kg</div>
+          <div id="kpiPesoDelta" class="text-[11px] text-emerald-400 mt-1">Variação: -4,10 kg vs. baseline jan/26</div>
+        </div>
+
+        <div class="surface p-4 border-l-4 border-l-sky-400">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gordura Corporal &amp; Visceral</div>
+          <div id="kpiGorduraVisceral" class="text-2xl font-extrabold mono text-sky-400 mt-1">20,9% • Visc 8,0</div>
+          <div id="kpiGorduraMeta" class="text-[11px] text-slate-400 mt-1">Meta 30d: Gordura ~19,5% • Visc ≤ 7,0</div>
+        </div>
+
+        <div class="surface p-4 border-l-4 border-l-indigo-400">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Massa Muscular Esquelética</div>
+          <div id="kpiMmeAtual" class="text-2xl font-extrabold mono text-white mt-1">42,0%</div>
+          <div id="kpiLbmInfo" class="text-[11px] text-slate-400 mt-1">LBM 58,27 kg • IMC 24,3 • TMB 1.676 kcal</div>
+        </div>
+
+        <div class="surface p-4 border-l-4 border-l-amber-400">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Medições Registradas</div>
+          <div id="kpiTotalMedicoes" class="text-2xl font-extrabold mono text-amber-300 mt-1">1</div>
+          <div id="kpiUltimaMedicaoData" class="text-[11px] text-slate-400 mt-1">Última: 25/11/2026 22:19</div>
+        </div>
+      </div>
+
+      <!-- FORMULÁRIO NOVA MEDIÇÃO (COM FOTO OBRIGATÓRIA) + GRÁFICO DE EVOLUÇÃO -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+        <div class="surface p-4 lg:col-span-6 space-y-2.5">
+          <div class="border-b border-slate-800 pb-2">
+            <h2 class="text-sm font-extrabold text-white">Nova Medição de Balança (Foto Obrigatória)</h2>
+            <p class="text-[11px] text-slate-400">Registre peso e bioimpedância anexando a foto da tela/relatório da balança</p>
+          </div>
+
+          <div class="surface-alt p-2.5 space-y-2">
+            <label class="block font-bold text-white">Foto da Balança (Obrigatória)</label>
+            <input id="bioImgInput" type="file" accept="image/*" class="w-full text-xs" onchange="handleBioImagePick(this.files)" />
+            <div id="bioImgPreviewWrap" class="hidden flex items-center gap-3 pt-1">
+              <img id="bioImgThumb" src="" alt="Preview" class="w-12 h-12 object-cover rounded-lg border border-slate-700 cursor-pointer" onclick="openLightbox(this.src, 'Prévia da Balança')" />
+              <span id="bioImgMeta" class="text-[11px] text-emerald-400 font-semibold"></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label class="block text-slate-400 mb-1">Data/Hora</label>
+              <input id="bioDataHora" type="text" value="2026-12-11 08:00" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Peso (kg)</label>
+              <input id="bioPeso" type="number" step="0.05" value="73.40" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Gordura (%)</label>
+              <input id="bioGordura" type="number" step="0.1" value="20.6" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">MME (%)</label>
+              <input id="bioMme" type="number" step="0.1" value="42.1" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Visceral</label>
+              <input id="bioVisceral" type="number" step="0.5" value="7.5" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Água (%)</label>
+              <input id="bioAgua" type="number" step="0.1" value="55.3" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Proteína (%)</label>
+              <input id="bioProteina" type="number" step="0.1" value="20.4" class="w-full mono" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Condição</label>
+              <select id="bioCondicaoSel" class="w-full">
+                <option value="Jejum Matinal">Jejum Matinal</option>
+                <option value="Fora do Jejum">Fora do Jejum</option>
+              </select>
+            </div>
+          </div>
+
+          <input id="bioObsInp" type="text" placeholder="Observações (ex: pós-treino, hidratação, sono)" class="w-full" />
+          <div id="bioFormErr" class="hidden text-[11px] font-bold text-rose-400 surface-alt border-rose-500/40 p-2"></div>
+          <button onclick="addBioEntry()" class="btn-emerald w-full py-2 rounded-lg text-xs">
+            Salvar Medição com Foto no Histórico
+          </button>
+        </div>
+
+        <div class="surface p-4 lg:col-span-6 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2 mb-2">Evolução de Peso (kg) &amp; Gordura (%)</h3>
+            <div class="h-56">
+              <canvas id="chartPesoGordura"></canvas>
+            </div>
+          </div>
+          <div id="alvoNutriBox" class="surface-alt p-3 text-[11px] text-slate-300 space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- TABELA DE HISTÓRICO DE BALANÇA -->
+      <div class="surface p-4 space-y-3 text-xs">
+        <h3 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Histórico de Balança</h3>
+        <div class="overflow-x-auto max-h-72">
+          <table class="w-full text-xs text-left">
+            <thead class="border-b border-slate-800 text-slate-400 text-[11px]">
+              <tr>
+                <th class="py-1.5">Foto</th>
+                <th class="py-1.5">Data/Hora</th>
+                <th class="py-1.5 text-right">Peso</th>
+                <th class="py-1.5 text-right">Gordura</th>
+                <th class="py-1.5 text-right">MME</th>
+                <th class="py-1.5 text-right">Visceral</th>
+                <th class="py-1.5">Condição &amp; Obs</th>
+                <th class="py-1.5 text-center">×</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBioHistory" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- ABA 2: TREINOS (HEVY) & VOLUME DE FORÇA / HIPERTROFIA              -->
+    <!-- ================================================================== -->
+    <section id="sec-hevy" class="hidden space-y-5">
+
+      <!-- KPIs DE TREINO -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="surface p-4 border-l-4 border-l-blue-500">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Treinos Registrados</div>
+          <div id="kpiHevyCount" class="text-2xl font-extrabold mono text-white mt-1">0</div>
+          <div class="text-[11px] text-slate-400 mt-1">Frequência alvo: 3×/semana (fora 17h–20h)</div>
+        </div>
+
+        <div class="surface p-4 border-l-4 border-l-emerald-500">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Volume Total Acumulado</div>
+          <div id="kpiHevyVolume" class="text-2xl font-extrabold mono text-emerald-400 mt-1">0 kg</div>
+          <div class="text-[11px] text-slate-400 mt-1">Peso × Repetições (Hevy)</div>
+        </div>
+
+        <div class="surface p-4 border-l-4 border-l-sky-400">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Séries Totais</div>
+          <div id="kpiHevySets" class="text-2xl font-extrabold mono text-sky-400 mt-1">0</div>
+          <div class="text-[11px] text-slate-400 mt-1">Upper / Lower &amp; Full Body</div>
+        </div>
+
+        <div class="surface p-4 border-l-4 border-l-amber-400">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Última Sessão</div>
+          <div id="kpiHevyLastTitle" class="text-base font-extrabold text-amber-300 mt-1 truncate">—</div>
+          <div id="kpiHevyLastDate" class="text-[11px] text-slate-400 mt-1">—</div>
+        </div>
+      </div>
+
+      <!-- IMPORTADOR CSV DO HEVY + LANÇAMENTO MANUAL + GRÁFICO DE VOLUME -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+        <div class="surface p-4 lg:col-span-5 space-y-3">
+          <h2 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Importar Exportação CSV do Hevy</h2>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            No app <strong>Hevy</strong>, exporte seus treinos em <strong>CSV</strong> e importe aqui para consolidar sessões, exercícios, séries e volume total.
+          </p>
+          <label class="block cursor-pointer border-2 border-dashed border-slate-700 hover:border-sky-400 rounded-xl p-4 text-center surface-alt">
+            <span class="font-bold text-white">Selecionar arquivo CSV do Hevy</span>
+            <input type="file" accept=".csv,.txt" class="hidden" onchange="importHevyCsv(this.files)" />
+          </label>
+          <div id="hevyCsvFeedback" class="text-[11px] text-emerald-400 font-semibold"></div>
+
+          <div class="pt-2 border-t border-slate-800 space-y-2">
+            <div class="font-bold text-white">Registrar Sessão Manual Rápida</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="hvTituloInp" type="text" placeholder="Título (ex: Upper A)" class="col-span-2" />
+              <input id="hvDataInp" type="date" />
+              <input id="hvVolInp" type="number" step="10" placeholder="Volume (kg)" class="mono" />
+              <input id="hvSeriesInp" type="number" step="1" placeholder="Nº Séries" class="mono" />
+              <button onclick="addManualWorkout()" class="btn-primary px-3 py-1.5 rounded-lg text-xs">+ Salvar Treino</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface p-4 lg:col-span-7 flex flex-col">
+          <h3 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2 mb-2">Volume por Sessão de Treino (kg)</h3>
+          <div class="flex-1 min-h-[250px]">
+            <canvas id="chartHevyVolume"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTÓRICO DE TREINOS -->
+      <div class="surface p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h3 class="text-sm font-extrabold text-white">Histórico de Sessões (Hevy)</h3>
+          <button onclick="clearWorkouts()" class="btn-ghost px-2.5 py-1 rounded-lg text-[11px]">Limpar Treinos</button>
+        </div>
+        <div class="overflow-x-auto max-h-72">
+          <table class="w-full text-xs text-left">
+            <thead class="border-b border-slate-800 text-slate-400 text-[11px]">
+              <tr>
+                <th class="py-1.5">Data</th>
+                <th class="py-1.5">Treino</th>
+                <th class="py-1.5">Exercícios / Detalhes</th>
+                <th class="py-1.5 text-right">Séries</th>
+                <th class="py-1.5 text-right">Volume (kg)</th>
+                <th class="py-1.5 text-center">×</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyHevyWorkouts" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL GEMINI IA -->
+  <div id="modalGemini" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="surface max-w-lg w-full p-5 space-y-3 text-xs">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-extrabold text-white">Coach de Treino &amp; Balança • Gemini Studio</h3>
+        <button onclick="document.getElementById('modalGemini').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
+      </div>
+      <div>
+        <label class="block text-slate-400 mb-1">Gemini API Key</label>
+        <input id="inpGeminiKey" type="password" class="w-full mono" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveGeminiKey()" class="btn-ghost px-3 py-1.5 rounded-lg">Salvar Key</button>
+        <button onclick="askGeminiCoach()" class="btn-primary px-3.5 py-1.5 rounded-lg">Analisar Balança &amp; Treinos</button>
+      </div>
+      <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CONEXÃO APPS SCRIPT (/exec) -->
+  <div id="modalSheets" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="surface max-w-md w-full p-5 space-y-3 text-xs">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-extrabold text-white">Sincronização Google Sheets (/exec)</h3>
+        <button onclick="document.getElementById('modalSheets').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
+      </div>
+      <div>
+        <label class="block text-slate-400 mb-1">URL do Web App (.../exec)</label>
+        <input id="inpExecUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full mono" />
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="saveExecUrl()" class="btn-primary px-3.5 py-1.5 rounded-lg">Salvar &amp; Sincronizar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHARED_FIN_KEY = 'personal_shared_finance_v1';
+    const SHARED_RE_KEY = 'personal_shared_real_estate_v1';
+    const SHARED_HEALTH_KEY = 'personal_shared_health_v1';
+    const STATE_KEY = SHARED_HEALTH_KEY;
+    const THEME_KEY = 'dungeon_mei_theme_mode';
+    const EXEC_URL_KEY = 'dungeon_mei_exec_url';
+    const GEMINI_KEY_STORAGE = 'dungeon_mei_gemini_key';
+    const SSO_SESSION_KEY = 'personal_repo_google_sso_persistent_v2';
+    const SSO_SLIDING_DAYS = 365; // Janela deslizante: renova +365 dias a cada acesso
+    const SSO_CLIENT_KEY = 'personal_repo_oauth_client_id';
+    const DEFAULT_GEMINI_KEY = '';
+    const DEFAULT_CLIENT_ID = '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com';
+    const ALLOWED_EMAILS = ['viniomatsu@gmail.com'];
+
+    function decodeJwtPayload(token) {
+      try {
+        const part = token.split('.')[1];
+        const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonStr = decodeURIComponent(atob(b64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+        return JSON.parse(jsonStr);
+      } catch (e) { return null; }
+    }
+
+    function showSsoError(msg) {
+      const el = document.getElementById('ssoErrorBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function persistSlidingSession(email, name) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const nextExp = nowSec + (SSO_SLIDING_DAYS * 86400);
+      const sess = {
+        email,
+        name: name || email,
+        lastActiveAt: nowSec,
+        rememberUntil: nextExp,
+        exp: nextExp
+      };
+      localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
+      return sess;
+    }
+
+    function handleGoogleSsoCredential(response) {
+      const payload = decodeJwtPayload(response.credential || '');
+      if (!payload || !payload.email) { showSsoError('Não foi possível ler os dados da conta Google.'); return; }
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < nowSec) { showSsoError('Token do Google expirado. Tente novamente.'); return; }
+      const email = String(payload.email).toLowerCase().trim();
+      if (payload.email_verified === false || ALLOWED_EMAILS.indexOf(email) === -1) {
+        showSsoError(`A conta ${email} não tem permissão para acessar este repositório.`);
+        return;
+      }
+      const sess = persistSlidingSession(email, payload.name || email);
+      unlockPersonalApp(sess);
+    }
+
+    function unlockPersonalApp(sess) {
+      const gate = document.getElementById('googleSsoGate');
+      if (gate) gate.classList.add('hidden');
+      const badge = document.getElementById('ssoUserBadge');
+      if (badge) badge.textContent = `SSO: ${sess.email}`;
+    }
+
+    function signOutGoogleSso() {
+      localStorage.removeItem(SSO_SESSION_KEY);
+      localStorage.removeItem('personal_repo_google_sso_long_session_v1');
+      sessionStorage.removeItem('personal_repo_google_sso_session');
+      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+      const badge = document.getElementById('ssoUserBadge');
+      if (badge) badge.textContent = 'Não autenticado';
+      const gate = document.getElementById('googleSsoGate');
+      if (gate) gate.classList.remove('hidden');
+    }
+
+    function initGoogleSsoButton(clientId, enableAutoSelect) {
+      const statusEl = document.getElementById('gsiFallbackStatus');
+      const container = document.getElementById('gsiBtnContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      if (!window.google || !google.accounts || !google.accounts.id) {
+        if (statusEl) statusEl.textContent = 'Aguardando Google Identity Services...';
+        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 250);
+        return;
+      }
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleSsoCredential,
+        auto_select: !!enableAutoSelect,
+        itp_support: true
+      });
+      google.accounts.id.renderButton(container, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
+      if (enableAutoSelect) {
+        google.accounts.id.prompt();
+      }
+      if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
+    }
+
+    function applyCustomClientId() {
+      const cid = (document.getElementById('ssoClientIdInp').value || '').trim();
+      if (!cid) return;
+      localStorage.setItem(SSO_CLIENT_KEY, cid);
+      initGoogleSsoButton(cid, false);
+    }
+
+    function bootGoogleSso() {
+      let isUnlocked = false;
+      try {
+        const raw = localStorage.getItem(SSO_SESSION_KEY)
+          || localStorage.getItem('personal_repo_google_sso_long_session_v1')
+          || sessionStorage.getItem('personal_repo_google_sso_session');
+        if (raw) {
+          const sess = JSON.parse(raw);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const validUntil = sess.rememberUntil || sess.exp || 0;
+          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
+            // Sliding expiration: renova por mais 365 dias a cada abertura
+            const renewed = persistSlidingSession(sess.email.toLowerCase().trim(), sess.name);
+            unlockPersonalApp(renewed);
+            isUnlocked = true;
+          }
+        }
+      } catch (e) {}
+
+      // Sincroniza logout/login entre abas abertas em tempo real
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === SSO_SESSION_KEY) {
+          if (!ev.newValue) {
+            const gate = document.getElementById('googleSsoGate');
+            if (gate) gate.classList.remove('hidden');
+          } else {
+            try { unlockPersonalApp(JSON.parse(ev.newValue)); } catch (e) {}
+          }
+        }
+      });
+
+      const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
+      const inp = document.getElementById('ssoClientIdInp');
+      if (inp) inp.value = savedCid;
+      initGoogleSsoButton(savedCid, !isUnlocked);
+    }
+
+    function applyThemeMode(mode) {
+      const isLight = mode === 'light';
+      document.documentElement.classList.toggle('light-theme', isLight);
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', isLight);
+        moon.classList.toggle('hidden', !isLight);
+      }
+      localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
+    }
+
+    function toggleThemeMode() {
+      const curr = localStorage.getItem(THEME_KEY) || 'dark';
+      applyThemeMode(curr === 'dark' ? 'light' : 'dark');
+      renderAll();
+    }
+
+    const DEFAULT_DATA = {
+      avaliacoes: [
+        {
+          id: 'bio-1',
+          dataHora: '2026-11-25 22:19',
+          pesoKg: 73.65,
+          gorduraPct: 20.9,
+          mmePct: 42.0,
+          visceral: 8.0,
+          aguaPct: 55.1,
+          proteinaPct: 20.4,
+          condicao: 'Fora do Jejum',
+          obs: 'Comparado a 25/01/2026 (-4,1 kg). IMC 24,3 • TMB 1.675,5 kcal • LBM 58,27 kg.',
+          imgDataUrl: ''
+        }
+      ],
+      workouts: [
+        {
+          id: 'w-1',
+          data: '2026-12-07',
+          titulo: 'Upper / Full Body • Foco Superiores',
+          resumo: 'Supino Inclinado, Remada Halter, Elevação Lateral Polia, Tríceps Testa',
+          sets: 22,
+          volumeKg: 8450
+        },
+        {
+          id: 'w-2',
+          data: '2026-12-09',
+          titulo: 'Lower / Full Body • Foco Inferiores',
+          resumo: 'Leg Press, Stiff Halteres, Cadeira Flexora, Cadeira Extensora, Panturrilha',
+          sets: 20,
+          volumeKg: 11200
+        }
+      ]
+    };
+
+    let data = loadData();
+    let pendingImgDataUrl = '';
+    let charts = {};
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            avaliacoes: Array.isArray(parsed.avaliacoes) && parsed.avaliacoes.length ? parsed.avaliacoes : DEFAULT_DATA.avaliacoes,
+            workouts: Array.isArray(parsed.workouts) ? parsed.workouts : DEFAULT_DATA.workouts
+          };
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveData() {
+      localStorage.setItem(STATE_KEY, JSON.stringify(data));
+      const execUrl = localStorage.getItem(EXEC_URL_KEY);
+      if (execUrl) {
+        fetch(execUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey: 'corpo_hevy', data } })
+        }).catch(() => {});
+      }
+    }
+
+    function switchSection(sec) {
+      ['balanca', 'hevy'].forEach(id => {
+        document.getElementById('sec-' + id).classList.toggle('hidden', id !== sec);
+        document.getElementById('pill-' + id).classList.toggle('active', id === sec);
+      });
+      renderAll();
+    }
+
+    function handleBioImagePick(fileList) {
+      const file = fileList && fileList[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          const maxW = 900;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          pendingImgDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          document.getElementById('bioImgThumb').src = pendingImgDataUrl;
+          document.getElementById('bioImgMeta').textContent = `Pronta (${canvas.width}×${canvas.height}px)`;
+          document.getElementById('bioImgPreviewWrap').classList.remove('hidden');
+          document.getElementById('bioFormErr').classList.add('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function addBioEntry() {
+      const errBox = document.getElementById('bioFormErr');
+      if (!pendingImgDataUrl) {
+        errBox.textContent = 'Anexe a foto da balança antes de salvar a medição.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+
+      const entry = {
+        id: 'bio-' + Date.now(),
+        dataHora: document.getElementById('bioDataHora').value.trim() || new Date().toLocaleString('pt-BR'),
+        pesoKg: parseFloat(document.getElementById('bioPeso').value) || 73.65,
+        gorduraPct: parseFloat(document.getElementById('bioGordura').value) || 20.9,
+        mmePct: parseFloat(document.getElementById('bioMme').value) || 42.0,
+        visceral: parseFloat(document.getElementById('bioVisceral').value) || 8.0,
+        aguaPct: parseFloat(document.getElementById('bioAgua').value) || 55.1,
+        proteinaPct: parseFloat(document.getElementById('bioProteina').value) || 20.4,
+        condicao: document.getElementById('bioCondicaoSel').value,
+        obs: document.getElementById('bioObsInp').value.trim(),
+        imgDataUrl: pendingImgDataUrl
+      };
+
+      data.avaliacoes.unshift(entry);
+      pendingImgDataUrl = '';
+      document.getElementById('bioImgInput').value = '';
+      document.getElementById('bioImgPreviewWrap').classList.add('hidden');
+      document.getElementById('bioObsInp').value = '';
+      saveData();
+      renderAll();
+    }
+
+    function removeBioEntry(idx) {
+      data.avaliacoes.splice(idx, 1);
+      saveData();
+      renderAll();
+    }
+
+    function openLightbox(src, title) {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightboxTitle').textContent = title;
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+    }
+
+    function importHevyCsv(fileList) {
+      const f = fileList && fileList[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const lines = String(ev.target.result || '').split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) return;
+        const sep = lines[0].includes(';') ? ';' : ',';
+        const headers = lines[0].split(sep).map(h => h.replace(/"/g, '').trim().toLowerCase());
+        const idxTitle = headers.findIndex(h => h.includes('title'));
+        const idxDate = headers.findIndex(h => h.includes('start_time') || h.includes('date'));
+        const idxEx = headers.findIndex(h => h.includes('exercise_title') || h.includes('exercise'));
+        const idxW = headers.findIndex(h => h.includes('weight_kg') || h.includes('weight'));
+        const idxR = headers.findIndex(h => h.includes('reps'));
+
+        const grouped = {};
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(sep).map(c => c.replace(/"/g, '').trim());
+          const titulo = (idxTitle >= 0 ? cols[idxTitle] : '') || 'Treino Hevy';
+          const dtRaw = (idxDate >= 0 ? cols[idxDate] : '') || new Date().toISOString().slice(0, 10);
+          const dt = dtRaw.slice(0, 10);
+          const ex = (idxEx >= 0 ? cols[idxEx] : '') || 'Exercício';
+          const w = parseFloat((idxW >= 0 ? cols[idxW] : '0').replace(',', '.')) || 0;
+          const r = parseFloat((idxR >= 0 ? cols[idxR] : '0').replace(',', '.')) || 0;
+          const key = `${dt}__${titulo}`;
+          if (!grouped[key]) grouped[key] = { id: 'hv-' + Date.now() + '-' + i, data: dt, titulo, exSet: new Set(), sets: 0, volumeKg: 0 };
+          grouped[key].exSet.add(ex);
+          grouped[key].sets += 1;
+          grouped[key].volumeKg += (w * r);
+        }
+
+        const newSessions = Object.values(grouped).map(g => ({
+          id: g.id,
+          data: g.data,
+          titulo: g.titulo,
+          resumo: Array.from(g.exSet).slice(0, 5).join(', '),
+          sets: g.sets,
+          volumeKg: Math.round(g.volumeKg)
+        }));
+
+        data.workouts = [...newSessions, ...data.workouts];
+        document.getElementById('hevyCsvFeedback').textContent = `${newSessions.length} sessão(ões) importada(s) do CSV do Hevy.`;
+        saveData();
+        renderAll();
+      };
+      reader.readAsText(f);
+    }
+
+    function addManualWorkout() {
+      const titulo = document.getElementById('hvTituloInp').value.trim();
+      const dt = document.getElementById('hvDataInp').value || new Date().toISOString().slice(0, 10);
+      const vol = parseFloat(document.getElementById('hvVolInp').value) || 0;
+      const sets = parseInt(document.getElementById('hvSeriesInp').value, 10) || 12;
+      if (!titulo || vol <= 0) return;
+
+      data.workouts.unshift({
+        id: 'w-' + Date.now(),
+        data: dt,
+        titulo,
+        resumo: 'Sessão registrada manualmente',
+        sets,
+        volumeKg: Math.round(vol)
+      });
+      document.getElementById('hvTituloInp').value = '';
+      document.getElementById('hvVolInp').value = '';
+      document.getElementById('hvSeriesInp').value = '';
+      saveData();
+      renderAll();
+    }
+
+    function removeWorkout(idx) {
+      data.workouts.splice(idx, 1);
+      saveData();
+      renderAll();
+    }
+
+    function clearWorkouts() {
+      data.workouts = [];
+      saveData();
+      renderAll();
+    }
+
+    function renderAll() {
+      const list = data.avaliacoes;
+      const latest = list[0] || DEFAULT_DATA.avaliacoes[0];
+      const prev = list[1];
+      const deltaKg = prev ? (latest.pesoKg - prev.pesoKg) : -4.1;
+
+      document.getElementById('kpiPesoAtual').textContent = `${Number(latest.pesoKg).toFixed(2)} kg`;
+      document.getElementById('kpiPesoDelta').textContent = `Variação: ${deltaKg >= 0 ? '+' : ''}${deltaKg.toFixed(2)} kg vs. medição anterior`;
+      document.getElementById('kpiGorduraVisceral').textContent = `${Number(latest.gorduraPct).toFixed(1)}% • Visc ${Number(latest.visceral).toFixed(1)}`;
+      document.getElementById('kpiMmeAtual').textContent = `${Number(latest.mmePct).toFixed(1)}%`;
+      document.getElementById('kpiTotalMedicoes').textContent = String(list.length);
+      document.getElementById('kpiUltimaMedicaoData').textContent = `Última: ${latest.dataHora}`;
+
+      document.getElementById('alvoNutriBox').innerHTML = `
+        <div class="font-bold text-white">Referências Práticas (Composição &amp; Treino):</div>
+        <div>• <strong>Proteína &amp; Água:</strong> ~${Math.round(latest.pesoKg * 1.9)}g proteína/dia e ~${(latest.pesoKg * 0.038).toFixed(1)}L água/dia; priorize medições matinais em jejum.</div>
+        <div>• <strong>Cardio &amp; Força:</strong> manter treino 3×/semana fora do pico (17h–20h) + 2–3 sessões moderadas para reduzir gordura e visceral.</div>
+      `;
+
+      document.getElementById('tbodyBioHistory').innerHTML = list.map((item, idx) => `
+        <tr>
+          <td class="py-1.5">
+            ${item.imgDataUrl
+              ? `<img src="${item.imgDataUrl}" alt="Balança" class="w-10 h-10 object-cover rounded-lg border border-slate-700 cursor-pointer" onclick="openLightbox('${item.imgDataUrl}', '${item.dataHora} • ${item.pesoKg} kg')" />`
+              : `<span class="text-[10px] px-2 py-0.5 rounded badge-info">Baseline</span>`}
+          </td>
+          <td class="py-1.5 mono text-[11px] text-slate-300">${item.dataHora}</td>
+          <td class="py-1.5 text-right mono font-bold text-white">${Number(item.pesoKg).toFixed(2)} kg</td>
+          <td class="py-1.5 text-right mono text-sky-400">${Number(item.gorduraPct).toFixed(1)}%</td>
+          <td class="py-1.5 text-right mono text-emerald-400 font-semibold">${Number(item.mmePct).toFixed(1)}%</td>
+          <td class="py-1.5 text-right mono">${Number(item.visceral).toFixed(1)}</td>
+          <td class="py-1.5 text-[11px] text-slate-300"><span class="font-semibold">${item.condicao}</span> • ${item.obs || ''}</td>
+          <td class="py-1.5 text-center">${idx === 0 && list.length === 1 ? '—' : `<button onclick="removeBioEntry(${idx})" class="text-slate-400 hover:text-rose-400 font-bold">×</button>`}</td>
+        </tr>
+      `).join('');
+
+      // Treinos Hevy
+      const wList = data.workouts;
+      const totVol = wList.reduce((s, w) => s + (Number(w.volumeKg) || 0), 0);
+      const totSets = wList.reduce((s, w) => s + (Number(w.sets) || 0), 0);
+      const lastW = wList[0];
+
+      document.getElementById('kpiHevyCount').textContent = String(wList.length);
+      document.getElementById('kpiHevyVolume').textContent = `${totVol.toLocaleString('pt-BR')} kg`;
+      document.getElementById('kpiHevySets').textContent = String(totSets);
+      document.getElementById('kpiHevyLastTitle').textContent = lastW ? lastW.titulo : '—';
+      document.getElementById('kpiHevyLastDate').textContent = lastW ? `Data: ${lastW.data} • ${lastW.volumeKg.toLocaleString('pt-BR')} kg` : 'Sem treinos';
+
+      document.getElementById('tbodyHevyWorkouts').innerHTML = wList.map((w, idx) => `
+        <tr>
+          <td class="py-1.5 mono text-[11px] text-slate-400">${w.data}</td>
+          <td class="py-1.5 font-bold text-white">${w.titulo}</td>
+          <td class="py-1.5 text-slate-300">${w.resumo || '—'}</td>
+          <td class="py-1.5 text-right mono">${w.sets}</td>
+          <td class="py-1.5 text-right mono font-bold text-emerald-400">${Number(w.volumeKg).toLocaleString('pt-BR')} kg</td>
+          <td class="py-1.5 text-center"><button onclick="removeWorkout(${idx})" class="text-slate-400 hover:text-rose-400 font-bold">×</button></td>
+        </tr>
+      `).join('');
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const isLight = document.documentElement.classList.contains('light-theme');
+      Chart.defaults.color = isLight ? '#475569' : '#94a3b8';
+      Chart.defaults.borderColor = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(148, 163, 184, 0.12)';
+
+      const ctxB = document.getElementById('chartPesoGordura');
+      if (ctxB && window.Chart) {
+        if (charts.bio) charts.bio.destroy();
+        const ordered = [...data.avaliacoes].reverse();
+        charts.bio = new Chart(ctxB, {
+          type: 'line',
+          data: {
+            labels: ordered.map(x => x.dataHora.slice(0, 10)),
+            datasets: [
+              { label: 'Peso (kg)', data: ordered.map(x => x.pesoKg), borderColor: '#10b981', tension: 0.25 },
+              { label: 'Gordura (%)', data: ordered.map(x => x.gorduraPct), borderColor: '#38bdf8', tension: 0.25 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+        });
+      }
+
+      const ctxH = document.getElementById('chartHevyVolume');
+      if (ctxH && window.Chart) {
+        if (charts.hevy) charts.hevy.destroy();
+        const wOrd = [...data.workouts].reverse();
+        charts.hevy = new Chart(ctxH, {
+          type: 'bar',
+          data: {
+            labels: wOrd.map(w => `${w.data.slice(5)} • ${w.titulo.slice(0, 14)}`),
+            datasets: [{
+              label: 'Volume (kg)',
+              data: wOrd.map(w => w.volumeKg),
+              backgroundColor: '#2563eb',
+              borderRadius: 4
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+    }
+
+    function openGeminiModal() {
+      document.getElementById('inpGeminiKey').value = localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
+      document.getElementById('modalGemini').classList.remove('hidden');
+    }
+
+    function saveGeminiKey() {
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('inpGeminiKey').value.trim());
+      alert('Chave Gemini salva no navegador.');
+    }
+
+    async function askGeminiCoach() {
+      const key = (document.getElementById('inpGeminiKey').value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
+      const box = document.getElementById('geminiResultBox');
+      box.classList.remove('hidden');
+      box.textContent = 'Consultando Gemini Studio...';
+      try {
+        const b = data.avaliacoes[0] || {};
+        const totVol = data.workouts.reduce((s, w) => s + (Number(w.volumeKg) || 0), 0);
+        const prompt = `Analise em português, de forma técnica e prática, este histórico de balança e treino: Última balança (${b.dataHora}) — Peso ${b.pesoKg} kg, Gordura ${b.gorduraPct}%, MME ${b.mmePct}%, Visceral ${b.visceral} (${b.condicao}). Treinos registrados: ${data.workouts.length} sessões, volume total ${totVol} kg. Dê 3 ajustes objetivos de treino e composição corporal.`;
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const json = await resp.json();
+        box.textContent = json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+      } catch (e) {
+        box.textContent = 'Erro: ' + e.message;
+      }
+    }
+
+    function openSheetsConfigModal() {
+      document.getElementById('inpExecUrl').value = localStorage.getItem(EXEC_URL_KEY) || '';
+      document.getElementById('modalSheets').classList.remove('hidden');
+    }
+
+    function saveExecUrl() {
+      localStorage.setItem(EXEC_URL_KEY, document.getElementById('inpExecUrl').value.trim());
+      document.getElementById('modalSheets').classList.add('hidden');
+      saveData();
+      alert('URL /exec salva.');
+    }
+
+    function exportJsonSnapshot() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `treino_hevy_balanca_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    async function importJsonSnapshot(files) {
+      const f = files && files[0];
+      if (!f) return;
+      data = { ...DEFAULT_DATA, ...JSON.parse(await f.text()) };
+      saveData();
+      renderAll();
+    }
+
+    applyThemeMode(localStorage.getItem(THEME_KEY) || 'dark');
+    bootGoogleSso();
+    renderAll();
+  </script>
+</body>
+</html>

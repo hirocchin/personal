@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-card: #111827;
+      --bg-card-alt: #0f172a;
+      --bg-header: rgba(2, 6, 23, 0.95);
+      --bg-input: #0b1120;
+      --border-subtle: #1f2937;
+      --border-input: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --btn-ghost-bg: #1e293b;
+      --btn-ghost-fg: #e2e8f0;
+      --btn-ghost-bd: #334155;
+      --btn-ghost-hover-bg: #334155;
+      --btn-ghost-hover-fg: #ffffff;
+      --pill-bg: #111827;
+      --pill-fg: #94a3b8;
+      --pill-hover-bg: #1e293b;
+      --pill-hover-fg: #f8fafc;
+      --pill-active-bg: #f8fafc;
+      --pill-active-fg: #090d16;
+    }
+    html.light-theme {
+      --bg-app: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-card-alt: #f1f5f9;
+      --bg-header: rgba(255, 255, 255, 0.95);
+      --bg-input: #ffffff;
+      --border-subtle: #e2e8f0;
+      --border-input: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --btn-ghost-bg: #f1f5f9;
+      --btn-ghost-fg: #1e293b;
+      --btn-ghost-bd: #cbd5e1;
+      --btn-ghost-hover-bg: #e2e8f0;
+      --btn-ghost-hover-fg: #0f172a;
+      --pill-bg: #ffffff;
+      --pill-fg: #475569;
+      --pill-hover-bg: #f1f5f9;
+      --pill-hover-fg: #0f172a;
+      --pill-active-bg: #0f172a;
+      --pill-active-fg: #ffffff;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .surface {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.85rem;
+    }
+    .surface-alt {
+      background-color: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.75rem;
+    }
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="password"],
+    select,
+    textarea {
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-input);
+      border-radius: 0.5rem;
+      padding: 0.38rem 0.6rem;
+      font-size: 0.82rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+    }
+    .btn-primary {
+      background-color: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-primary:hover { background-color: #1d4ed8; color: #ffffff; }
+    .btn-emerald {
+      background-color: #059669;
+      color: #ffffff;
+      font-weight: 700;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-emerald:hover { background-color: #047857; color: #ffffff; }
+    .btn-ghost {
+      background-color: var(--btn-ghost-bg);
+      color: var(--btn-ghost-fg);
+      border: 1px solid var(--btn-ghost-bd);
+      font-weight: 600;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-ghost:hover {
+      background-color: var(--btn-ghost-hover-bg);
+      color: var(--btn-ghost-hover-fg);
+      border-color: var(--btn-ghost-bd);
+    }
+    .tab-pill {
+      background-color: var(--pill-bg);
+      color: var(--pill-fg);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.15s ease;
+    }
+    .tab-pill:hover { background-color: var(--pill-hover-bg); color: var(--pill-hover-fg); }
+    .tab-pill.active {
+      background-color: var(--pill-active-bg);
+      color: var(--pill-active-fg);
+      border-color: var(--pill-active-bg);
+      font-weight: 800;
+    }
+    html.light-theme header { background-color: var(--bg-header); border-color: var(--border-subtle); }
+    html.light-theme .text-white { color: #0f172a !important; }
+    html.light-theme .btn-primary,
+    html.light-theme .btn-primary:hover,
+    html.light-theme .btn-emerald,
+    html.light-theme .btn-emerald:hover,
+    html.light-theme .tab-pill.active,
+    html.light-theme .bg-red-600 { color: #ffffff !important; }
+    html.light-theme .text-slate-200,
+    html.light-theme .text-slate-300 { color: #334155 !important; }
+    html.light-theme .text-slate-400 { color: #64748b !important; }
+    html.light-theme .bg-slate-950 { background-color: #f1f5f9 !important; }
+    html.light-theme .border-slate-800 { border-color: #e2e8f0 !important; }
+    html.light-theme .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #e2e8f0 !important; }
+    html.light-theme .text-emerald-400 { color: #047857 !important; }
+    html.light-theme .text-sky-400,
+    html.light-theme .text-sky-300 { color: #0369a1 !important; }
+    html.light-theme .text-amber-300 { color: #b45309 !important; }
+    html.light-theme .text-rose-400,
+    html.light-theme .text-red-400 { color: #be123c !important; }
+    .badge-ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-warn { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-crit { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-info { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    html.light-theme .badge-ok { background: #dcfce7; color: #166534; border-color: #86efac; }
+    html.light-theme .badge-warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    html.light-theme .badge-crit { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    html.light-theme .badge-info { background: #e0f2fe; color: #075985; border-color: #7dd3fc; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- GATE DE AUTENTICAÇÃO GOOGLE SSO -->
+  <div id="googleSsoGate" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface max-w-md w-full p-6 space-y-4 text-xs shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-white">Acesso Restrito • Conta Google</h2>
+          <p class="text-[11px] text-slate-400">Repositório Personal • Finance Control</p>
+        </div>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-info">Google SSO</span>
+      </div>
+
+      <div id="ssoErrorBox" class="hidden p-2.5 rounded-lg badge-crit font-semibold"></div>
+
+      <div class="surface-alt p-4 text-center space-y-2.5">
+        <div class="text-slate-300 font-semibold">Entre com a conta Google autorizada</div>
+        <div id="gsiBtnContainer" class="flex justify-center min-h-[40px]"></div>
+        <div id="gsiFallbackStatus" class="text-[11px] text-slate-400">Carregando botão do Google...</div>
+      </div>
+
+      <div class="space-y-1.5 pt-1 border-t border-slate-800">
+        <label class="block text-slate-400 text-[11px]">OAuth 2.0 Client ID</label>
+        <div class="flex gap-2">
+          <input id="ssoClientIdInp" type="text" value="876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com" class="w-full mono text-[11px]" />
+          <button onclick="applyCustomClientId()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs shrink-0">Aplicar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xs">P</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-extrabold text-white">Finance Control</h1>
+            <span id="ssoUserBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full badge-ok">Não autenticado</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Controle financeiro pessoal vinculado bidirecionalmente ao Real Estate Planning</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnThemeToggle" onclick="toggleThemeMode()" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro" class="btn-ghost p-2 rounded-lg flex items-center justify-center">
+          <svg id="iconSun" class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <svg id="iconMoon" class="w-4 h-4 text-slate-700 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+          </svg>
+        </button>
+        <button onclick="openGeminiModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Gemini IA</button>
+        <button onclick="openSheetsConfigModal()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sheets (/exec)</button>
+        <button onclick="signOutGoogleSso()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Sair SSO</button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 pb-2.5 flex gap-2 overflow-x-auto">
+      <a href="index.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Dashboard Personal</a>
+      <a href="finance-control.html" class="tab-pill active px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Finance Control</a>
+      <a href="real-estate-planning.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Real Estate Planning</a>
+      <a href="health-advisor.html" class="tab-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">Health Advisor</a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1 space-y-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+      <div class="surface p-4 border-l-4 border-l-emerald-500">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Sobra Mensal (p/ DI &amp; Reforma)</div>
+        <div id="fcSobraMensal" class="text-2xl font-extrabold mono text-emerald-400 mt-1">R$ 0,00</div>
+        <div id="fcTaxaPoup" class="text-[11px] text-slate-400 mt-1">0% da renda</div>
+      </div>
+      <div class="surface p-4 border-l-4 border-l-sky-400">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Fundo Líquido Reforma (Vínculo RE)</div>
+        <div id="fcReformaLiq" class="text-2xl font-extrabold mono text-sky-400 mt-1">R$ 0,00</div>
+        <div id="fcReformaMeta" class="text-[11px] text-slate-400 mt-1">Meta: R$ 50.000,00</div>
+      </div>
+      <div class="surface p-4 border-l-4 border-l-amber-400">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Parcela Obra (Sincronizada c/ RE)</div>
+        <div id="fcParcelaObra" class="text-2xl font-extrabold mono text-amber-300 mt-1">R$ 1.094,00</div>
+        <div class="text-[11px] text-slate-400 mt-1">Altera e é alterada pelo Real Estate Planning</div>
+      </div>
+      <div class="surface p-4 border-l-4 border-l-blue-500">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Patrimônio Itaú PF</div>
+        <div id="fcPatrimonio" class="text-2xl font-extrabold mono text-white mt-1">R$ 0,00</div>
+        <div id="fcPatrimonioDet" class="text-[11px] text-slate-400 mt-1">CC + DI + CDB</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+      <div class="surface p-4 lg:col-span-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-white border-b border-slate-800 pb-2">Saldos &amp; Parâmetros Base</h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-slate-400 mb-1">Receita Líquida (R$)</label><input id="fcRenda" type="number" step="50" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">Itaú CC (R$)</label><input id="fcCC" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">Privilège DI (R$)</label><input id="fcDI" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">CDB-DI (R$)</label><input id="fcCDB" type="number" step="0.01" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">Meta Reserva (R$)</label><input id="fcMetaRes" type="number" step="100" class="w-full mono" onchange="updateFcBase()" /></div>
+          <div><label class="block text-slate-400 mb-1">Meta Reforma RE (R$)</label><input id="fcMetaRef" type="number" step="500" class="w-full mono" onchange="updateFcBase()" /></div>
+        </div>
+        <div class="h-48 pt-2"><canvas id="chartFcCats"></canvas></div>
+      </div>
+
+      <div class="surface p-4 lg:col-span-7 space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+          <h2 class="text-sm font-extrabold text-white">Orçamento Mensal por Categoria</h2>
+          <span id="fcTotalDesp" class="mono font-bold text-amber-300">R$ 0,00</span>
+        </div>
+        <div id="fcCatsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <!-- Extrato / Importador OFX/CSV -->
+    <div class="surface p-4 space-y-3 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-extrabold text-white">Extrato &amp; Importador .OFX / .CSV</h3>
+        <label class="btn-ghost px-3 py-1 rounded-lg text-xs cursor-pointer">
+          Importar .OFX / .CSV
+          <input type="file" accept=".ofx,.csv,.txt" multiple class="hidden" onchange="importFcFiles(this.files)" />
+        </label>
+      </div>
+      <div id="fcOfxMsg" class="text-[11px] text-emerald-400 font-semibold"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <input id="fcTxData" type="date" class="sm:col-span-2" />
+        <select id="fcTxTipo" class="sm:col-span-2"><option value="SAIDA">Saída (-)</option><option value="ENTRADA">Entrada (+)</option></select>
+        <input id="fcTxDesc" type="text" placeholder="Descrição" class="sm:col-span-5" />
+        <input id="fcTxVal" type="number" step="0.01" placeholder="Valor R$" class="sm:col-span-2 mono" />
+        <button onclick="addFcTx()" class="btn-emerald sm:col-span-1 py-1.5 rounded-lg text-xs">+</button>
+      </div>
+      <div class="overflow-x-auto max-h-56">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-800 text-slate-400 text-[11px]">
+            <tr><th class="py-1.5">Data</th><th class="py-1.5">Descrição</th><th class="py-1.5 text-right">Valor</th></tr>
+          </thead>
+          <tbody id="tbodyFcTx" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL GEMINI IA -->
+  <div id="modalGemini" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="surface max-w-lg w-full p-5 space-y-3 text-xs">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-extrabold text-white">Assistente • Gemini Studio</h3>
+        <button onclick="document.getElementById('modalGemini').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
+      </div>
+      <div>
+        <label class="block text-slate-400 mb-1">Gemini API Key</label>
+        <input id="inpGeminiKey" type="password" class="w-full mono" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveGeminiKey()" class="btn-ghost px-3 py-1.5 rounded-lg">Salvar Key</button>
+        <button id="btnRunGeminiModal" onclick="runPageGemini()" class="btn-primary px-3.5 py-1.5 rounded-lg">Gerar Análise</button>
+      </div>
+      <div id="geminiResultBox" class="hidden surface-alt p-3 text-slate-200 whitespace-pre-line leading-relaxed max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CONEXÃO APPS SCRIPT (/exec) -->
+  <div id="modalSheets" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="surface max-w-md w-full p-5 space-y-3 text-xs">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-extrabold text-white">Sincronização Google Sheets (/exec)</h3>
+        <button onclick="document.getElementById('modalSheets').classList.add('hidden')" class="btn-ghost px-2 py-0.5 rounded">×</button>
+      </div>
+      <div>
+        <label class="block text-slate-400 mb-1">URL do Web App (.../exec)</label>
+        <input id="inpExecUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full mono" />
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="saveExecUrl()" class="btn-primary px-3.5 py-1.5 rounded-lg">Salvar</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const SHARED_FIN_KEY = 'personal_shared_finance_v1';
+    const SHARED_RE_KEY = 'personal_shared_real_estate_v1';
+    const SHARED_HEALTH_KEY = 'personal_shared_health_v1';
+    const THEME_KEY = 'dungeon_mei_theme_mode';
+    const EXEC_URL_KEY = 'dungeon_mei_exec_url';
+    const GEMINI_KEY_STORAGE = 'dungeon_mei_gemini_key';
+    const SSO_SESSION_KEY = 'personal_repo_google_sso_persistent_v2';
+    const SSO_SLIDING_DAYS = 365; // Janela deslizante: renova +365 dias a cada acesso
+    const SSO_CLIENT_KEY = 'personal_repo_oauth_client_id';
+    const DEFAULT_GEMINI_KEY = '';
+    const DEFAULT_CLIENT_ID = '876884915802-b49n80stnjui4htie3k4jpt44fjr6k6b.apps.googleusercontent.com';
+    const ALLOWED_EMAILS = ['viniomatsu@gmail.com'];
+
+    function decodeJwtPayload(token) {
+      try {
+        const part = token.split('.')[1];
+        const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonStr = decodeURIComponent(atob(b64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+        return JSON.parse(jsonStr);
+      } catch (e) { return null; }
+    }
+
+    function showSsoError(msg) {
+      const el = document.getElementById('ssoErrorBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function persistSlidingSession(email, name) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const nextExp = nowSec + (SSO_SLIDING_DAYS * 86400);
+      const sess = {
+        email,
+        name: name || email,
+        lastActiveAt: nowSec,
+        rememberUntil: nextExp,
+        exp: nextExp
+      };
+      localStorage.setItem(SSO_SESSION_KEY, JSON.stringify(sess));
+      return sess;
+    }
+
+    function handleGoogleSsoCredential(response) {
+      const payload = decodeJwtPayload(response.credential || '');
+      if (!payload || !payload.email) { showSsoError('Não foi possível ler os dados da conta Google.'); return; }
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < nowSec) { showSsoError('Token do Google expirado. Tente novamente.'); return; }
+      const email = String(payload.email).toLowerCase().trim();
+      if (payload.email_verified === false || ALLOWED_EMAILS.indexOf(email) === -1) {
+        showSsoError(`A conta ${email} não tem permissão para acessar este repositório.`);
+        return;
+      }
+      const sess = persistSlidingSession(email, payload.name || email);
+      unlockPersonalApp(sess);
+    }
+
+    function unlockPersonalApp(sess) {
+      const gate = document.getElementById('googleSsoGate');
+      if (gate) gate.classList.add('hidden');
+      const badge = document.getElementById('ssoUserBadge');
+      if (badge) badge.textContent = `SSO: ${sess.email}`;
+    }
+
+    function signOutGoogleSso() {
+      localStorage.removeItem(SSO_SESSION_KEY);
+      localStorage.removeItem('personal_repo_google_sso_long_session_v1');
+      sessionStorage.removeItem('personal_repo_google_sso_session');
+      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+      const badge = document.getElementById('ssoUserBadge');
+      if (badge) badge.textContent = 'Não autenticado';
+      const gate = document.getElementById('googleSsoGate');
+      if (gate) gate.classList.remove('hidden');
+    }
+
+    function initGoogleSsoButton(clientId, enableAutoSelect) {
+      const statusEl = document.getElementById('gsiFallbackStatus');
+      const container = document.getElementById('gsiBtnContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      if (!window.google || !google.accounts || !google.accounts.id) {
+        if (statusEl) statusEl.textContent = 'Aguardando Google Identity Services...';
+        setTimeout(() => initGoogleSsoButton(clientId, enableAutoSelect), 250);
+        return;
+      }
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleSsoCredential,
+        auto_select: !!enableAutoSelect,
+        itp_support: true
+      });
+      google.accounts.id.renderButton(container, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill' });
+      if (enableAutoSelect) {
+        google.accounts.id.prompt();
+      }
+      if (statusEl) statusEl.textContent = 'Sessão persistente ativada (renova automaticamente a cada acesso).';
+    }
+
+    function applyCustomClientId() {
+      const cid = (document.getElementById('ssoClientIdInp').value || '').trim();
+      if (!cid) return;
+      localStorage.setItem(SSO_CLIENT_KEY, cid);
+      initGoogleSsoButton(cid, false);
+    }
+
+    function bootGoogleSso() {
+      let isUnlocked = false;
+      try {
+        const raw = localStorage.getItem(SSO_SESSION_KEY)
+          || localStorage.getItem('personal_repo_google_sso_long_session_v1')
+          || sessionStorage.getItem('personal_repo_google_sso_session');
+        if (raw) {
+          const sess = JSON.parse(raw);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const validUntil = sess.rememberUntil || sess.exp || 0;
+          if (sess && sess.email && ALLOWED_EMAILS.includes(sess.email.toLowerCase()) && validUntil > nowSec) {
+            // Sliding expiration: renova por mais 365 dias a cada abertura
+            const renewed = persistSlidingSession(sess.email.toLowerCase().trim(), sess.name);
+            unlockPersonalApp(renewed);
+            isUnlocked = true;
+          }
+        }
+      } catch (e) {}
+
+      // Sincroniza logout/login entre abas abertas em tempo real
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === SSO_SESSION_KEY) {
+          if (!ev.newValue) {
+            const gate = document.getElementById('googleSsoGate');
+            if (gate) gate.classList.remove('hidden');
+          } else {
+            try { unlockPersonalApp(JSON.parse(ev.newValue)); } catch (e) {}
+          }
+        }
+      });
+
+      const savedCid = (localStorage.getItem(SSO_CLIENT_KEY) || DEFAULT_CLIENT_ID).trim();
+      const inp = document.getElementById('ssoClientIdInp');
+      if (inp) inp.value = savedCid;
+      initGoogleSsoButton(savedCid, !isUnlocked);
+    }
+
+    function applyThemeMode(mode) {
+      const isLight = mode === 'light';
+      document.documentElement.classList.toggle('light-theme', isLight);
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      if (sun && moon) {
+        sun.classList.toggle('hidden', isLight);
+        moon.classList.toggle('hidden', !isLight);
+      }
+      localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
+    }
+
+    const DEFAULT_FIN_STATE = {
+      rendaPF: 6000.00,
+      itauCC: 25.00,
+      itauDI: 3823.58,
+      itauCDB: 2.06,
+      metaReserva: 10786.35,
+      metaReforma: 50000.00,
+      parcelaObraMensal: 1094.00,
+      balaoDez27: 4000.00,
+      budgetCategories: [
+        {
+          key: 'moradia',
+          label: 'Moradia & Obra Home Park',
+          fields: [
+            { key: 'aluguel_contas', label: 'Moradia atual & Contas (Butantã)', value: 1000 },
+            { key: 'parcela_obra', label: 'Parcela Obra Home Park (Jan–Set/27)', value: 1094 }
+          ]
+        },
+        {
+          key: 'ia_pj',
+          label: 'Assinaturas de IA & Operação PJ',
+          fields: [
+            { key: 'claude_plano', label: 'Assinatura Claude (Pro anual R$ 92)', value: 92 },
+            { key: 'gemini_mei', label: 'Google AI Pro 5TB (R$ 24) + DAS-MEI (R$ 87)', value: 111 },
+            { key: 'insumos_dungeon', label: 'Insumos Impressão 3D / Dungeon Co.', value: 300 }
+          ]
+        },
+        {
+          key: 'fixos_saude_carro',
+          label: 'Saúde, Transporte & Contas Fixas',
+          fields: [
+            { key: 'psico_remedios', label: 'Psico (R$ 320) + Remédios (R$ 226,50)', value: 547 },
+            { key: 'gasolina_seguro', label: 'Gasolina (R$ 600) + Seguro Itaú (R$ 25)', value: 625 },
+            { key: 'comgas_pass_yt', label: 'Comgás (R$ 150) + TotalPass (R$ 120) + YT (R$ 17)', value: 287 }
+          ]
+        },
+        {
+          key: 'variaveis',
+          label: 'Alimentação & Lazer',
+          fields: [
+            { key: 'alimentacao', label: 'Mercado, Refeições & Suplementos', value: 900 },
+            { key: 'lazer_hobbies', label: 'Lazer, Cinema, Sesc & Card/Board Games', value: 350 }
+          ]
+        }
+      ],
+      transactions: [
+        { id: 't1', data: '2026-11-26', conta: 'Itaú CC', tipo: 'ENTRADA', desc: 'Repasse Mensal Inteli', valor: 6000.00 },
+        { id: 't2', data: '2026-11-27', conta: 'Privilège DI', tipo: 'ENTRADA', desc: 'Aporte Mensal Reserva / Reforma', valor: 1400.00 }
+      ]
+    };
+
+    const DEFAULT_RE_STATE = {
+      unidade: 'Unidade 06 • Home Park (36,54 m²)',
+      entregaChaves: '2028-06-30',
+      avaliacaoCaixa: 368000.00,
+      saldoFinanciamento: 201284.91,
+      taxaAA: 7.229,
+      prazoMeses: 420,
+      amortExtraMensal: 2000.00,
+      metaReformaLiquida: 50000.00,
+      orcamentoReforma: [
+        { item: 'Acabamento & Piso / Porcelanato', estimado: 18500, pago: 0 },
+        { item: 'Marcenaria Planejada (Cozinha & Quarto)', estimado: 16500, pago: 0 },
+        { item: 'Iluminação, Hidráulica & Elétrica / Ar', estimado: 8500, pago: 0 },
+        { item: 'Eletrodomésticos & Mudança / Reserva Obra', estimado: 6500, pago: 0 }
+      ],
+      casavivaParcelas: [
+        { num: '01/13', venc: '15/01/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '02/13', venc: '15/02/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '03/13', venc: '15/03/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '04/13', venc: '15/04/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '05/13', venc: '15/05/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '06/13', venc: '15/06/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '07/13', venc: '15/07/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '08/13', venc: '15/08/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '09/13', venc: '15/09/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '10/13', venc: '15/10/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '11/13', venc: '15/11/2027', tipo: 'Mensal Obra', valor: 1093.59, pago: false },
+        { num: '12/13', venc: '15/12/2027', tipo: 'Mensal + Balão', valor: 5093.59, pago: false },
+        { num: '13/13', venc: '15/01/2028', tipo: 'Mensal Obra', valor: 1093.59, pago: false }
+      ]
+    };
+
+    const DEFAULT_HEALTH_STATE = {
+      avaliacoes: [
+        {
+          id: 'bio-1', dataHora: '2026-11-25 22:19', pesoKg: 73.65, gorduraPct: 20.9,
+          mmePct: 42.0, visceral: 8.0, aguaPct: 55.1, proteinaPct: 20.4,
+          condicao: 'Fora do Jejum', obs: 'IMC 24,3 • TMB 1.675,5 kcal • LBM 58,27 kg.', imgDataUrl: ''
+        }
+      ],
+      workouts: [
+        { id: 'w-1', data: '2026-12-07', titulo: 'Upper / Full Body', resumo: 'Supino, Remada, Elevação Lateral', sets: 22, volumeKg: 8450 },
+        { id: 'w-2', data: '2026-12-09', titulo: 'Lower / Full Body', resumo: 'Leg Press, Stiff, Flexora', sets: 20, volumeKg: 11200 }
+      ]
+    };
+
+    function loadFin() {
+      try {
+        const raw = localStorage.getItem(SHARED_FIN_KEY);
+        if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_FIN_STATE)), ...JSON.parse(raw) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_FIN_STATE));
+    }
+
+    function saveFin(finObj) {
+      // Sincroniza parcela mensal da obra com Real Estate Planning automaticamente
+      const obraField = (finObj.budgetCategories || [])
+        .flatMap(c => c.fields || [])
+        .find(f => f.key === 'parcela_obra');
+      if (obraField) {
+        finObj.parcelaObraMensal = Number(obraField.value) || 0;
+      }
+      localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(finObj));
+      pushToSheets('finance_control', finObj);
+    }
+
+    function loadRE() {
+      try {
+        const raw = localStorage.getItem(SHARED_RE_KEY);
+        if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_RE_STATE)), ...JSON.parse(raw) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_RE_STATE));
+    }
+
+    function saveRE(reObj, syncBackToFin = true) {
+      localStorage.setItem(SHARED_RE_KEY, JSON.stringify(reObj));
+      if (syncBackToFin) {
+        // Atualiza o campo de parcela da obra dentro do Finance Control
+        const fin = loadFin();
+        const primeiraMensal = (reObj.casavivaParcelas || []).find(p => p.tipo === 'Mensal Obra');
+        const novaParcela = primeiraMensal ? Number(primeiraMensal.valor) : Number(fin.parcelaObraMensal || 1094);
+        fin.parcelaObraMensal = novaParcela;
+        const moradiaCat = (fin.budgetCategories || []).find(c => c.key === 'moradia');
+        if (moradiaCat) {
+          const fld = moradiaCat.fields.find(f => f.key === 'parcela_obra');
+          if (fld) fld.value = Math.round(novaParcela);
+        }
+        fin.metaReforma = Number(reObj.metaReformaLiquida) || fin.metaReforma;
+        localStorage.setItem(SHARED_FIN_KEY, JSON.stringify(fin));
+      }
+      pushToSheets('real_estate_planning', reObj);
+    }
+
+    function loadHealth() {
+      try {
+        const raw = localStorage.getItem(SHARED_HEALTH_KEY);
+        if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE)), ...JSON.parse(raw) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_HEALTH_STATE));
+    }
+
+    function saveHealth(hObj) {
+      localStorage.setItem(SHARED_HEALTH_KEY, JSON.stringify(hObj));
+      pushToSheets('health_advisor', hObj);
+    }
+
+    function pushToSheets(moduleKey, payloadData) {
+      const execUrl = localStorage.getItem(EXEC_URL_KEY);
+      if (!execUrl) return;
+      fetch(execUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveModuleState', payload: { moduleKey, data: payloadData } })
+      }).catch(() => {});
+    }
+
+    function fmtBRL(v) {
+      return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function computeLinkedFinanceSummary() {
+      const fin = loadFin();
+      const re = loadRE();
+      const totalDespesas = (fin.budgetCategories || []).reduce(
+        (s, cat) => s + (cat.fields || []).reduce((a, f) => a + (Number(f.value) || 0), 0),
+        0
+      );
+      const sobraMensal = (Number(fin.rendaPF) || 0) - totalDespesas;
+      const di = Number(fin.itauDI) || 0;
+      const metaRes = Number(fin.metaReserva) || 10786.35;
+      const reformaLiq = Math.max(0, di - metaRes);
+      const metaRef = Number(re.metaReformaLiquida) || Number(fin.metaReforma) || 50000;
+      const projecaoChaves18m = di + Math.max(0, sobraMensal) * 18;
+      return { fin, re, totalDespesas, sobraMensal, di, metaRes, reformaLiq, metaRef, projecaoChaves18m };
+    }
+
+    function openGeminiModal() {
+      document.getElementById('inpGeminiKey').value = localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
+      document.getElementById('modalGemini').classList.remove('hidden');
+    }
+
+    function saveGeminiKey() {
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('inpGeminiKey').value.trim());
+      alert('Chave Gemini salva.');
+    }
+
+    async function callGeminiPrompt(promptText) {
+      const key = (document.getElementById('inpGeminiKey')?.value || localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY).trim();
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      });
+      const json = await resp.json();
+      return json.candidates?.[0]?.content?.parts?.[0]?.text || 'Sem resposta do Gemini.';
+    }
+
+    function openSheetsConfigModal() {
+      document.getElementById('inpExecUrl').value = localStorage.getItem(EXEC_URL_KEY) || '';
+      document.getElementById('modalSheets').classList.remove('hidden');
+    }
+
+    function saveExecUrl() {
+      localStorage.setItem(EXEC_URL_KEY, document.getElementById('inpExecUrl').value.trim());
+      document.getElementById('modalSheets').classList.add('hidden');
+      alert('URL /exec salva.');
+    }
+
+    let fin = loadFin();
+    let fcChart = null;
+
+    function updateFcBase() {
+      fin.rendaPF = parseFloat(document.getElementById('fcRenda').value) || 0;
+      fin.itauCC = parseFloat(document.getElementById('fcCC').value) || 0;
+      fin.itauDI = parseFloat(document.getElementById('fcDI').value) || 0;
+      fin.itauCDB = parseFloat(document.getElementById('fcCDB').value) || 0;
+      fin.metaReserva = parseFloat(document.getElementById('fcMetaRes').value) || 0;
+      fin.metaReforma = parseFloat(document.getElementById('fcMetaRef').value) || 0;
+      const re = loadRE();
+      re.metaReformaLiquida = fin.metaReforma;
+      saveRE(re, false);
+      saveFin(fin);
+      renderFc();
+    }
+
+    function updateFcField(cIdx, fIdx, val) {
+      fin.budgetCategories[cIdx].fields[fIdx].value = parseFloat(val) || 0;
+      saveFin(fin);
+      renderFc();
+    }
+
+    function addFcTx() {
+      const desc = document.getElementById('fcTxDesc').value.trim();
+      const val = parseFloat(document.getElementById('fcTxVal').value) || 0;
+      if (!desc || val <= 0) return;
+      fin.transactions.unshift({
+        id: 'tx-' + Date.now(),
+        data: document.getElementById('fcTxData').value || new Date().toISOString().slice(0, 10),
+        conta: 'Itaú CC',
+        tipo: document.getElementById('fcTxTipo').value,
+        desc,
+        valor: val
+      });
+      document.getElementById('fcTxDesc').value = '';
+      document.getElementById('fcTxVal').value = '';
+      saveFin(fin);
+      renderFc();
+    }
+
+    async function importFcFiles(files) {
+      if (!files || !files.length) return;
+      let count = 0;
+      for (const f of files) {
+        const txt = await f.text();
+        const matches = txt.match(/<TRNAMT>([-0-9.,]+)/g) || [];
+        matches.forEach(m => {
+          const v = parseFloat(m.replace('<TRNAMT>', '').replace(',', '.'));
+          if (!isNaN(v)) {
+            fin.transactions.unshift({
+              id: 'ofx-' + Date.now() + '-' + count,
+              data: new Date().toISOString().slice(0, 10),
+              conta: 'Itaú CC',
+              tipo: v >= 0 ? 'ENTRADA' : 'SAIDA',
+              desc: `${f.name} • Movimento`,
+              valor: Math.abs(v)
+            });
+            count++;
+          }
+        });
+      }
+      document.getElementById('fcOfxMsg').textContent = `${count} lançamento(s) importado(s).`;
+      saveFin(fin);
+      renderFc();
+    }
+
+    function renderFc() {
+      fin = loadFin();
+      const sum = computeLinkedFinanceSummary();
+      document.getElementById('fcRenda').value = fin.rendaPF;
+      document.getElementById('fcCC').value = fin.itauCC;
+      document.getElementById('fcDI').value = fin.itauDI;
+      document.getElementById('fcCDB').value = fin.itauCDB;
+      document.getElementById('fcMetaRes').value = fin.metaReserva;
+      document.getElementById('fcMetaRef').value = sum.metaRef;
+
+      const poupPct = fin.rendaPF > 0 ? ((sum.sobraMensal / fin.rendaPF) * 100).toFixed(1) : '0.0';
+      document.getElementById('fcSobraMensal').textContent = fmtBRL(sum.sobraMensal);
+      document.getElementById('fcTaxaPoup').textContent = `${poupPct}% da renda mensal`;
+      document.getElementById('fcReformaLiq').textContent = fmtBRL(sum.reformaLiq);
+      document.getElementById('fcReformaMeta').textContent = `Meta RE: ${fmtBRL(sum.metaRef)} • Proj. 18m: ${fmtBRL(sum.projecaoChaves18m)}`;
+      document.getElementById('fcParcelaObra').textContent = fmtBRL(fin.parcelaObraMensal || 1094);
+      document.getElementById('fcPatrimonio').textContent = fmtBRL((Number(fin.itauCC)||0) + (Number(fin.itauDI)||0) + (Number(fin.itauCDB)||0));
+      document.getElementById('fcPatrimonioDet').textContent = `CC ${fmtBRL(fin.itauCC)} + DI ${fmtBRL(fin.itauDI)} + CDB ${fmtBRL(fin.itauCDB)}`;
+      document.getElementById('fcTotalDesp').textContent = `Despesas: ${fmtBRL(sum.totalDespesas)}`;
+
+      document.getElementById('fcCatsGrid').innerHTML = fin.budgetCategories.map((cat, cIdx) => {
+        const cSum = cat.fields.reduce((a, b) => a + (Number(b.value) || 0), 0);
+        return `
+          <div class="surface-alt p-3 space-y-2">
+            <div class="flex justify-between font-bold border-b border-slate-800 pb-1">
+              <span>${cat.label}</span><span class="mono text-emerald-400">${fmtBRL(cSum)}</span>
+            </div>
+            ${cat.fields.map((fld, fIdx) => `
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-300 truncate">${fld.label}</span>
+                <input type="number" step="1" value="${fld.value}" onchange="updateFcField(${cIdx}, ${fIdx}, this.value)" class="w-20 mono text-right py-0.5 px-1.5" />
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('tbodyFcTx').innerHTML = fin.transactions.map(t => `
+        <tr>
+          <td class="py-1.5 mono text-[11px] text-slate-400">${t.data}</td>
+          <td class="py-1.5 text-slate-200">${t.desc}</td>
+          <td class="py-1.5 text-right mono font-bold ${t.tipo === 'ENTRADA' ? 'text-emerald-400' : 'text-rose-400'}">${t.tipo === 'ENTRADA' ? '+' : '-'}${fmtBRL(t.valor)}</td>
+        </tr>
+      `).join('');
+
+      const ctx = document.getElementById('chartFcCats');
+      if (ctx && window.Chart) {
+        if (fcChart) fcChart.destroy();
+        const isLight = document.documentElement.classList.contains('light-theme');
+        Chart.defaults.color = isLight ? '#475569' : '#94a3b8';
+        fcChart = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: fin.budgetCategories.map(c => c.label),
+            datasets: [{
+              data: fin.budgetCategories.map(c => c.fields.reduce((a, b) => a + (Number(b.value) || 0), 0)),
+              backgroundColor: ['#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899'],
+              borderColor: isLight ? '#ffffff' : '#111827',
+              borderWidth: 2
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+        });
+      }
+    }
+
+    async function runPageGemini() {
+      const box = document.getElementById('geminiResultBox');
+      box.classList.remove('hidden');
+      box.textContent = 'Consultando Gemini Studio...';
+      const sum = computeLinkedFinanceSummary();
+      box.textContent = await callGeminiPrompt(`Analise em português meu orçamento pessoal vinculado ao imóvel: renda ${fmtBRL(fin.rendaPF)}, despesas ${fmtBRL(sum.totalDespesas)}, sobra ${fmtBRL(sum.sobraMensal)}, DI ${fmtBRL(sum.di)}, fundo líquido reforma ${fmtBRL(sum.reformaLiq)} / ${fmtBRL(sum.metaRef)}.`);
+    }
+
+    applyThemeMode(localStorage.getItem(THEME_KEY) || 'dark');
+    bootGoogleSso();
+    renderFc();
+  </script>
+</body>
+</html>
