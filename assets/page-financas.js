@@ -20,7 +20,7 @@
   async function reload() {
     const [s, many] = await Promise.all([
       D.settings.get('personal'),
-      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa', 'fiscal_notas'] })
+      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa'] })
     ]);
     st = s; data = many.data;
   }
@@ -54,9 +54,10 @@
     const fundo = Math.max(0, di - metaRes);
     const mes = ym(today());
 
-    const externos = [];
-    (data.caixa || []).filter((r) => ym(r.data) === mes && r.categoria === 'Repasse' && /vin/i.test(r.para || '')).forEach((r) => externos.push({ origem: 'Dungeon Co. (repasse)', data: r.data, valor: r.valor }));
-    (data.fiscal_notas || []).filter((r) => ym(r.emissao) === mes).forEach((r) => externos.push({ origem: 'Nota ' + (r.numero || '') + ' • ' + (r.modelo || ''), data: r.emissao, valor: r.valor }));
+    // Repasses de lucro da Dungeon Co. para Vinicius entram aqui automaticamente
+    const repasses = (data.caixa || []).filter((r) => r.tipo === 'Saída' && r.categoria === 'Repasse' && /vin/i.test(r.para || ''))
+      .sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const repMes = sum(repasses.filter((r) => ym(r.data) === mes), (r) => r.valor);
 
     const donut = chartBox(240);
     view.replaceChildren(
@@ -64,7 +65,7 @@
         kpi('Renda mensal', brl(renda), 'base do orçamento'),
         kpi('Orçado', brl(orcado()), 'inclui ' + brl(provisaoEsp()) + ' de provisão'),
         kpi('Sobra prevista', brl(sobra), renda ? pct(sobra / renda) + ' da renda' : '', sobra >= 0 ? 'ok' : 'err'),
-        kpi('Saldo total', brl((Number(st.saldoCC) || 0) + di + (Number(st.saldoCDB) || 0)), 'conta, DI e CDB')),
+        kpi('Repasses da Dungeon Co.', brl(repMes), 'recebidos neste mês', repMes ? 'ok' : '')),
       h('div', { class: 'grid g2' },
         section('Metas', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar parâmetros')],
           h('div', {}, h('div', { class: 'row' }, h('b', {}, 'Reserva de emergência'), h('span', { class: 'spacer' }), h('span', { class: 'muted' }, brl(Math.min(di, metaRes)) + ' de ' + brl(metaRes))), progress(reserva, reserva >= 1 ? 'ok' : 'warn')),
@@ -72,9 +73,10 @@
             h('p', { class: 'muted small' }, 'O fundo de reforma é o que passa da reserva no saldo DI.')),
           h('div', { class: 'note', style: 'margin-top:12px' }, 'Atualize saldos e renda sempre que receber, em "Editar parâmetros".')),
         section('Para onde vai o orçamento', null, donut)),
-      section('Entradas vindas de outros hubs neste mês', null,
-        table([{ key: 'origem', label: 'Origem' }, { key: 'data', label: 'Data', fmt: fmtDate }, { key: 'valor', label: 'Valor', align: 'right', fmt: brl }], externos,
-          { empty: 'Nenhum repasse da Dungeon Co. ou nota MEI registrada neste mês.' })));
+      section('Repasses de lucro da Dungeon Co.', null,
+        h('p', { class: 'muted small' }, 'Entram aqui sozinhos quando um repasse para Vinicius é registrado no caixa da Dungeon Co. Saldo total: ' + brl((Number(st.saldoCC) || 0) + di + (Number(st.saldoCDB) || 0)) + '.'),
+        table([{ key: 'data', label: 'Data', fmt: fmtDate }, { key: 'descricao', label: 'Descrição' }, { key: 'valor', label: 'Valor', align: 'right', fmt: brl }], repasses.slice(0, 12),
+          { empty: 'Nenhum repasse registrado ainda.', foot: repasses.length ? h('tr', {}, h('td', { colspan: 2 }, 'Total no ano'), h('td', { class: 'right' }, brl(sum(repasses.filter((r) => String(r.data).slice(0, 4) === mes.slice(0, 4)), (r) => r.valor)))) : null })));
 
     const rows = (data.fin_orcamento || []).filter((r) => r.valor > 0);
     const labels = rows.map((r) => r.categoria).concat(provisaoEsp() ? ['Esporádicas (provisão)'] : []);
