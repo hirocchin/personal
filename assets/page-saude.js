@@ -98,8 +98,9 @@
       section('Volume semanal', null, c),
       section('Sessões', [
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editTreino() }, 'Registro manual'),
-        h('button', { class: 'btn sm', type: 'button', onclick: importarHevy }, 'Importar CSV do Hevy')],
-        h('p', { class: 'muted small' }, 'No Hevy, Perfil → Configurações → Exportar dados → workout_data.csv. Treinos repetidos são ignorados.'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: importarHevy }, 'Importar CSV'),
+        h('button', { class: 'btn sm', type: 'button', onclick: (e) => busy(e.target, sincronizar) }, 'Sincronizar com Hevy')],
+        h('p', { class: 'muted small' }, 'Os treinos do Hevy entram sozinhos uma vez por dia. O botão busca na hora. Treinos repetidos são ignorados.'),
         table([
           { key: 'data', label: 'Data', fmt: fmtDate }, { key: 'titulo', label: 'Treino' },
           { key: 'exercicios', label: 'Exercícios', align: 'right' }, { key: 'series', label: 'Séries', align: 'right' },
@@ -122,6 +123,13 @@
       onSubmit: async (v) => { upsert('saude_treinos', await S.tre.save(Object.assign({}, row, v))); render(); },
       onDelete: row.id ? async () => { await S.tre.remove(row.id); drop('saude_treinos', row.id); render(); } : null
     });
+  }
+
+  async function sincronizar() {
+    const r = await D.api('hevySync');
+    data.saude_treinos = await S.tre.list();
+    toast(r.novos ? r.novos + ' treinos novos do Hevy.' : 'Nada novo no Hevy.');
+    render();
   }
 
   function parseHevyDate(s) {
