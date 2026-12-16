@@ -389,7 +389,7 @@
   async function askAI(prompt, target) {
     target.replaceChildren(h('p', { class: 'muted' }, 'Analisando…'));
     try {
-      const { text } = await api('gemini', { prompt });
+      const { text } = await api('ai', { prompt });
       target.replaceChildren(...String(text || '').split(/\n{2,}/).map((p) => h('p', {}, p.replace(/\*\*/g, ''))));
     } catch (e) { target.replaceChildren(h('p', { class: 'muted' }, e.message)); }
   }
