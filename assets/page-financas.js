@@ -21,7 +21,7 @@
   async function reload() {
     const [s, many] = await Promise.all([
       D.settings.get('personal'),
-      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa', 'fin_saldos', 'imovel_parcelas'] })
+      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa', 'fin_saldos', 'imovel_parcelas', 'imovel_reforma'] })
     ]);
     st = s; data = many.data;
   }
@@ -32,7 +32,7 @@
     view = h('div', { class: 'grid' });
     app.replaceChildren(
       h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Finanças'), h('p', { class: 'muted' }, 'Orçamento, contas esporádicas e análise da fatura do cartão.'))),
-      D.tabs([['visao', 'Visão geral'], ['orcamento', 'Orçamento'], ['esporadicas', 'Contas esporádicas'], ['cartao', 'Cartão de crédito']], (k) => render(k)),
+      D.tabs([['visao', 'Visão geral'], ['orcamento', 'Orçamento'], ['esporadicas', 'Contas esporádicas'], ['cartao', 'Cartão de crédito'], ['plano', 'Plano mensal']], (k) => render(k)),
       view);
     view.replaceChildren(h('p', { class: 'muted' }, 'Carregando…'));
     await reload();
@@ -43,7 +43,7 @@
   function render(k) {
     if (k) current = k;
     if (!data.fin_orcamento) return;
-    ({ visao: renderVisao, orcamento: renderOrcamento, esporadicas: renderEsporadicas, cartao: renderCartao })[current]();
+    ({ visao: renderVisao, orcamento: renderOrcamento, esporadicas: renderEsporadicas, cartao: renderCartao, plano: renderPlano })[current]();
   }
 
   /* ---------------- visão geral ---------------- */
@@ -178,6 +178,146 @@
         toast('Saldos atualizados.'); render();
       }
     });
+  }
+
+  /* ---------------- plano mensal (calculadora) ---------------- */
+  const TIPOS = ['Gasto', 'Livre', 'Reserva', 'Obra', 'Reforma', 'Quitação'];
+  const FASES = [['v1', 'Hoje'], ['v2', 'Efetivado'], ['v3', 'No apê']];
+  const planoPadrao = () => ({
+    renda1: Number(st.renda) || 6000, renda2: Number(st.renda) || 6000, renda3: Number(st.renda) || 6000,
+    efetivacao: '2028-01-01', chaves: '2028-06-30', rendimento: 10,
+    metaReforma: sum((data.imovel_reforma || []).filter((r) => r.fase === 'Para mudar'), (r) => r.estimado) || Number(st.metaReforma) || 23000,
+    linhas: [
+      { nome: 'Fixos (psicóloga, Comgás, DAS, seguro, igreja)', tipo: 'Gasto', v1: 727, v2: 727, v3: 727 },
+      { nome: 'Moradia (Casaviva e juros de obra / prestação Caixa)', tipo: 'Gasto', v1: 1894, v2: 1150, v3: 1354 },
+      { nome: 'Contas do apê (condomínio, IPTU, luz, internet)', tipo: 'Gasto', v1: 0, v2: 0, v3: 500 },
+      { nome: 'Cartão essencial (gasolina, mercado, farmácia, assinaturas, academia)', tipo: 'Gasto', v1: 1270, v2: 1270, v3: 1570 },
+      { nome: 'Gastos livres (restaurantes, lazer, jogos, compras)', tipo: 'Livre', v1: 650, v2: 750, v3: 800 },
+      { nome: 'Contas esporádicas (Claude anual)', tipo: 'Gasto', v1: 104, v2: 104, v3: 104 },
+      { nome: 'Provisão da intermediária', tipo: 'Obra', v1: 395, v2: 0, v3: 0 },
+      { nome: 'Reserva de emergência', tipo: 'Reserva', v1: 0, v2: 0, v3: 0 },
+      { nome: 'Fundo da reforma', tipo: 'Reforma', v1: 960, v2: 2000, v3: 0 },
+      { nome: 'Amortização extra (quitação)', tipo: 'Quitação', v1: 0, v2: 0, v3: 900 }
+    ]
+  });
+  let plano = null;
+
+  const ymOf = (d) => String(d || '').slice(0, 7);
+  const monthsBetween = (a, b) => { const [y1, m1] = a.split('-').map(Number); const [y2, m2] = b.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); };
+  const mesLabel = (ymStr) => { const [y, m] = ymStr.split('-'); return ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(m) - 1] + '/' + y; };
+
+  function calcPlano(P) {
+    const i = Math.pow(1 + (Number(P.rendimento) || 0) / 100, 1 / 12) - 1;
+    const soma = (tipo, fase) => sum(P.linhas.filter((l) => l.tipo === tipo), (l) => l[fase]);
+    const faseDe = (mes) => (mes < ymOf(P.efetivacao) ? 'v1' : mes < ymOf(P.chaves) ? 'v2' : 'v3');
+    const o = porObjetivo();
+    const inter = (data.imovel_parcelas || []).filter((p) => /interm/i.test((p.tipo || '') + ' ' + (p.descricao || '')) && !p.pago && p.data >= today());
+    let reforma = o.Reforma, reserva = o.Reserva, obra = o.Obra, quit = 0;
+    const inicio = addMonths(ymOf(today()), 1), fim = ymOf(P.chaves);
+    const n = Math.max(0, monthsBetween(inicio, fim)); // aportes até o mês anterior às chaves
+    for (let k = 0; k < n; k++) {
+      const mes = addMonths(inicio, k), f = faseDe(mes);
+      reforma = reforma * (1 + i) + soma('Reforma', f);
+      reserva = reserva * (1 + i) + soma('Reserva', f);
+      quit = quit * (1 + i) + soma('Quitação', f);
+      obra = obra * (1 + i) + soma('Obra', f) - sum(inter.filter((p) => ymOf(p.data) === mes), (p) => p.valor);
+    }
+    const meta = Number(P.metaReforma) || 0;
+    const fator = n ? (Math.pow(1 + i, n) - 1) / (i || 1e-9) : 0;
+    const precisa = n ? Math.max(0, (meta - o.Reforma * Math.pow(1 + i, n)) / (fator || 1)) : 0;
+
+    // Price da Caixa a partir das chaves, sem TR
+    const sim = st.sim || {};
+    const S0 = Number(sim.saldo) || 201284.91, prazo = Number(sim.prazo) || 420;
+    const j = Math.pow(1 + (Number(sim.taxaAA) || 7.229) / 100, 1 / 12) - 1;
+    const pmt = S0 * j / (1 - Math.pow(1 + j, -prazo));
+    const extra = soma('Quitação', 'v3');
+    const rodar = (lump, ext) => {
+      let s = Math.max(0, S0 - lump), juros = 0, m = 0; const serie = [s];
+      while (s > 0.01 && m < prazo) { m++; const jm = s * j; juros += jm; s -= Math.min(pmt - jm, s); if (s > 0) s -= Math.min(ext, s); if (m % 12 === 0) serie.push(s); }
+      if (m % 12) serie.push(Math.max(0, s));
+      return { meses: m, juros, serie };
+    };
+    const base = rodar(0, 0), comExtra = rodar(quit, extra);
+    return { n, reforma, reserva, obra, quit, meta, precisa, pmt, extra, base, comExtra, fim, sobraObra: obra };
+  }
+
+  function renderPlano() {
+    plano = plano || JSON.parse(JSON.stringify(st.plano || planoPadrao()));
+    const P = plano;
+    const pctCells = [];
+    const results = h('div', { class: 'grid' });
+    const totCells = {}, sobraCells = {};
+    const fmtPct = (v, r) => (r ? (v / r * 100).toFixed(1).replace('.', ',') + '%' : '—');
+    const rendaDe = (f) => Number(P['renda' + f.slice(1)]) || 0;
+
+    function atualizar() {
+      pctCells.forEach(({ el, linha, f }) => { el.textContent = fmtPct(Number(linha[f]) || 0, rendaDe(f)); });
+      FASES.forEach(([f]) => {
+        const tot = sum(P.linhas, (l) => l[f]); const sobra = rendaDe(f) - tot;
+        totCells[f].textContent = brl(tot) + ' · ' + fmtPct(tot, rendaDe(f));
+        sobraCells[f].textContent = brl(sobra) + ' · ' + fmtPct(sobra, rendaDe(f));
+        sobraCells[f].style.color = sobra < 0 ? 'var(--err)' : '';
+      });
+      const R = calcPlano(P);
+      const anosQ = (m) => (m / 12).toFixed(1).replace('.', ',') + ' anos';
+      const quitaEm = mesLabel(addMonths(R.fim, R.comExtra.meses));
+      const box = chartBox(240);
+      results.replaceChildren(
+        h('div', { class: 'grid g4' },
+          kpi('Reforma nas chaves', brl(R.reforma), R.meta ? pct(R.reforma / R.meta) + ' da meta de ' + brl(R.meta) : '', R.reforma >= R.meta ? 'ok' : 'warn'),
+          kpi('Para bater a meta', brl(R.precisa) + '/mês', 'constante pelos ' + R.n + ' meses antes das chaves'),
+          kpi('Reserva nas chaves', brl(R.reserva), st.metaReserva ? pct(R.reserva / st.metaReserva) + ' da meta' : ''),
+          kpi('Quitação', quitaEm, anosQ(R.comExtra.meses) + ' em vez de ' + anosQ(R.base.meses), 'ok')),
+        h('div', { class: 'grid g2' },
+          section('Financiamento a partir das chaves', null,
+            h('p', {}, 'Prestação Price estimada: ' + brl(R.pmt) + ' (sem TR, taxa e seguros). Extra por mês no apê: ' + brl(R.extra) + (R.quit > 0 ? '. Amortização à vista nas chaves: ' + brl(R.quit) : '') + '.'),
+            h('p', {}, 'Juros totais: ' + brl(R.comExtra.juros) + ' contra ' + brl(R.base.juros) + ' sem extra, uma economia de ' + brl(R.base.juros - R.comExtra.juros) + '.'),
+            h('p', { class: 'muted small' }, 'Amortização extra só é permitida depois da obra, reduzindo o prazo. O que for separado como Quitação antes das chaves rende e entra de uma vez na primeira amortização.'),
+            R.obra < -1 ? h('p', { class: 'small', style: 'color:var(--err)' }, 'A provisão da obra não cobre a intermediária: faltam ' + brl(-R.obra) + '.') : null),
+          section('Saldo devedor por ano', null, box)));
+      chart(box.querySelector('canvas'), { type: 'line', money: true, data: {
+        labels: R.base.serie.map((_, k) => 'ano ' + k),
+        datasets: [{ label: 'Sem extra', data: R.base.serie }, { label: 'Com o plano', data: R.comExtra.serie.concat(Array(Math.max(0, R.base.serie.length - R.comExtra.serie.length)).fill(0)) }] } });
+    }
+
+    const campo = (label, key, type) => h('label', { class: 'field' }, h('span', {}, label),
+      h('input', { type: type || 'number', value: P[key] ?? '', oninput: (e) => { P[key] = type === 'date' ? e.target.value : toNum(e.target.value); atualizar(); } }));
+    const cel = (linha, key) => h('input', { type: 'number', value: linha[key], style: 'min-width:90px;text-align:right', oninput: (e) => { linha[key] = toNum(e.target.value); atualizar(); } });
+
+    const tbody = h('tbody');
+    P.linhas.forEach((linha, idx) => {
+      const tds = [
+        h('td', {}, h('input', { value: linha.nome, oninput: (e) => { linha.nome = e.target.value; } })),
+        h('td', {}, h('select', { onchange: (e) => { linha.tipo = e.target.value; atualizar(); } }, TIPOS.map((t) => h('option', { value: t, selected: t === linha.tipo }, t))))
+      ];
+      FASES.forEach(([f]) => {
+        const p = h('td', { class: 'right muted small', style: 'white-space:nowrap' });
+        pctCells.push({ el: p, linha, f });
+        tds.push(h('td', {}, cel(linha, f)), p);
+      });
+      tds.push(h('td', {}, h('button', { class: 'btn ghost sm', type: 'button', title: 'Remover', onclick: () => { P.linhas.splice(idx, 1); renderPlano(); } }, '×')));
+      tbody.appendChild(h('tr', {}, tds));
+    });
+    const foot = h('tfoot', {},
+      h('tr', {}, h('td', { colspan: 2 }, h('b', {}, 'Total alocado')), FASES.map(([f]) => { totCells[f] = h('td', { colspan: 2, class: 'right' }); return totCells[f]; }), h('td')),
+      h('tr', {}, h('td', { colspan: 2 }, h('b', {}, 'Sobra sem destino')), FASES.map(([f]) => { sobraCells[f] = h('td', { colspan: 2, class: 'right' }); return sobraCells[f]; }), h('td')));
+
+    view.replaceChildren(
+      section('Premissas', [
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { plano = JSON.parse(JSON.stringify(planoPadrao())); renderPlano(); } }, 'Restaurar sugestão'),
+        h('button', { class: 'btn sm', type: 'button', onclick: async (e) => busy(e.target, async () => { st = await D.settings.set('personal', { plano: P }); toast('Plano salvo.'); }) }, 'Salvar plano')],
+        h('div', { class: 'grid g4' },
+          campo('Renda hoje (MEI)', 'renda1'), campo('Efetivação', 'efetivacao', 'date'), campo('Renda depois de efetivado', 'renda2'), campo('Renda morando no apê', 'renda3'),
+          campo('Entrega das chaves', 'chaves', 'date'), campo('Rendimento líquido (% a.a.)', 'rendimento'), campo('Meta da reforma (R$)', 'metaReforma')),
+        h('p', { class: 'muted small' }, 'Os saldos iniciais vêm das contas marcadas como Reforma, Reserva e Obra na Visão geral. A intermediária cadastrada no Imóvel sai da provisão da obra na data dela.')),
+      section('Distribuição mensal', [h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { P.linhas.push({ nome: 'Novo item', tipo: 'Gasto', v1: 0, v2: 0, v3: 0 }); renderPlano(); } }, 'Adicionar item')],
+        h('div', { class: 'table-wrap' }, h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'Item'), h('th', {}, 'Destino'), FASES.map(([, l]) => [h('th', { class: 'right' }, l), h('th', { class: 'right' }, '%')]), h('th'))),
+          tbody, foot)),
+        h('p', { class: 'muted small' }, 'A % de cada valor é sobre a renda da mesma fase. "Hoje" vale até a efetivação, "Efetivado" até as chaves e "No apê" depois delas.')),
+      results);
+    atualizar();
   }
 
   /* ---------------- orçamento ---------------- */
