@@ -84,7 +84,7 @@
     await form({
       title: row.id ? 'Editar parcela' : 'Nova parcela', fields: [
         { name: 'data', label: 'Vencimento', type: 'date', value: row.data || today(), required: true },
-        { name: 'tipo', label: 'Tipo', type: 'select', options: ['Construtora', 'Caixa (obra)', 'Caixa (financiamento)', 'Taxas e seguros', 'Outro'], value: row.tipo },
+        { name: 'tipo', label: 'Tipo', type: 'select', options: ['Construtora', 'Construtora (intermediária)', 'Caixa (obra)', 'Caixa (financiamento)', 'Taxas e seguros', 'Mudança e condomínio', 'Outro'], value: row.tipo },
         { name: 'descricao', label: 'Descrição', value: row.descricao },
         { name: 'valor', label: 'Valor', type: 'number', value: row.valor, required: true },
         { name: 'pago', label: 'Pago', type: 'checkbox', value: row.pago }],
@@ -120,19 +120,22 @@
     const R = (data.imovel_reforma || []).slice();
     const est = sum(R, (r) => r.estimado), pago = sum(R, (r) => r.pago);
     const meta = Number(st.metaReforma) || 0;
+    const f1 = sum(R.filter((r) => (r.fase || 'Para mudar') === 'Para mudar'), (r) => r.estimado);
     view.replaceChildren(
-      h('div', { class: 'grid g3' },
+      h('div', { class: 'grid g4' },
         kpi('Estimado', brl(est), R.length + ' etapas'),
+        kpi('Fase 1 (para mudar)', brl(f1), 'o resto fica para depois das chaves', meta && f1 > meta ? 'warn' : 'ok'),
         kpi('Já gasto', brl(pago), est ? pct(pago / est) + ' do estimado' : ''),
         kpi('Meta do fundo', brl(meta), meta ? (est > meta ? 'estimativa passa a meta em ' + brl(est - meta) : 'cabe na meta') : 'defina em Finanças', est > meta && meta ? 'warn' : 'ok')),
       section('Etapas da reforma', [h('button', { class: 'btn sm', type: 'button', onclick: () => editRef() }, 'Nova etapa')],
         progress(est ? pago / est : 0),
         table([
           { key: 'etapa', label: 'Etapa' },
+          { key: 'fase', label: 'Fase', render: (r) => h('span', { class: 'tag' }, r.fase || 'Para mudar') },
           { key: 'status', label: 'Status', render: (r) => h('span', { class: 'tag ' + (r.status === 'Concluída' ? 'ok' : r.status === 'Em andamento' ? 'warn' : '') }, r.status || 'Planejada') },
           { key: 'estimado', label: 'Estimado', align: 'right', fmt: brl },
           { key: 'pago', label: 'Gasto', align: 'right', fmt: brl }
-        ], R, { onEdit: editRef, foot: h('tr', {}, h('td', { colspan: 2 }, 'Total'), h('td', { class: 'right' }, brl(est)), h('td', { class: 'right' }, brl(pago)), h('td', {})) })));
+        ], R, { onEdit: editRef, foot: h('tr', {}, h('td', { colspan: 3 }, 'Total'), h('td', { class: 'right' }, brl(est)), h('td', { class: 'right' }, brl(pago)), h('td', {})) })));
   }
 
   async function editRef(row) {
@@ -140,6 +143,7 @@
     await form({
       title: row.id ? 'Editar etapa' : 'Nova etapa', fields: [
         { name: 'etapa', label: 'Etapa', value: row.etapa, required: true },
+        { name: 'fase', label: 'Fase', type: 'select', options: ['Para mudar', 'Depois'], value: row.fase || 'Para mudar' },
         { name: 'status', label: 'Status', type: 'select', options: ['Planejada', 'Em andamento', 'Concluída'], value: row.status },
         { name: 'estimado', label: 'Estimado', type: 'number', value: row.estimado },
         { name: 'pago', label: 'Gasto até agora', type: 'number', value: row.pago },

@@ -4,7 +4,9 @@
   const { h, brl, kpi, table, form, section, chart, chartBox, sum, today, fmtDate, toast, busy } = D;
   void brl;
   const S = { bal: D.store('saude_balanca'), tre: D.store('saude_treinos') };
-  let data = {}, st = {}, view, current = 'balanca';
+  let data = {}, st = {}, view, current = 'balanca', pessoa = 'Vinicius';
+  const PESSOAS = ['Vinicius', 'Julia'];
+  const quem = (b) => b.pessoa || 'Vinicius';
 
   D.boot(async () => {
     view = h('div', { class: 'grid' });
@@ -25,20 +27,24 @@
 
   const fmt1 = (v) => (v === '' || v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
   const delta = (a, b) => { if (a === '' || b === '' || a == null || b == null) return ''; const d = Number(a) - Number(b); return (d > 0 ? '+' : '') + d.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
-  const sorted = () => (data.saude_balanca || []).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  const sorted = (p) => (data.saude_balanca || []).filter((b) => quem(b) === (p || 'Vinicius')).sort((a, b) => String(a.data).localeCompare(String(b.data)));
 
   function renderBalanca() {
-    const B = sorted();
+    const seletor = h('div', { class: 'row' }, PESSOAS.concat(['Comparar']).map((p) =>
+      h('button', { class: 'btn sm ' + (p === pessoa ? '' : 'ghost'), type: 'button', onclick: () => { pessoa = p; render(); } }, p)));
+    if (pessoa === 'Comparar') return renderComparar(seletor);
+    const B = sorted(pessoa);
     const last = B[B.length - 1], prev = B[B.length - 2];
     const c1 = chartBox(260), c2 = chartBox(260);
     view.replaceChildren(
+      seletor,
       h('div', { class: 'grid g4' },
         kpi('Peso', last ? fmt1(last.peso) + ' kg' : '—', prev ? delta(last.peso, prev.peso) + ' kg desde ' + fmtDate(prev.data) : ''),
         kpi('Gordura corporal', last ? fmt1(last.gordura) + '%' : '—', prev ? delta(last.gordura, prev.gordura) + ' p.p.' : ''),
-        kpi('Massa muscular', last ? fmt1(last.mme) + ' kg' : '—', prev ? delta(last.mme, prev.mme) + ' kg' : ''),
+        kpi('Músculo esquelético', last ? fmt1(last.mme) + ' kg' : '—', prev ? delta(last.mme, prev.mme) + ' kg' : ''),
         kpi('Gordura visceral', last ? fmt1(last.visceral) : '—', last ? fmtDate(last.data) : '')),
       h('div', { class: 'grid g2' }, section('Peso', null, c1), section('Composição', null, c2)),
-      section('Medições', [h('button', { class: 'btn sm', type: 'button', onclick: () => editBal() }, 'Nova medição')],
+      section('Medições de ' + pessoa, [h('button', { class: 'btn sm', type: 'button', onclick: () => editBal() }, 'Nova medição')],
         table([
           { key: 'data', label: 'Data', fmt: fmtDate },
           { key: 'peso', label: 'Peso (kg)', align: 'right', fmt: fmt1 },
@@ -46,18 +52,42 @@
           { key: 'mme', label: 'Músculo (kg)', align: 'right', fmt: fmt1 },
           { key: 'visceral', label: 'Visceral', align: 'right', fmt: fmt1 },
           { key: 'agua', label: 'Água %', align: 'right', fmt: fmt1 },
-          { key: 'condicao', label: 'Condição' },
+          { key: 'metabolismo', label: 'TMB (kcal)', align: 'right', fmt: fmt1 },
           { key: 'foto', label: 'Foto', render: (r) => (r.fotoId ? h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => busy(e.target, () => D.openFile(r.fotoId)) }, 'Ver') : '—') }
-        ], B.slice().reverse(), { onEdit: editBal })));
+        ], B.slice().reverse(), { onEdit: editBal, empty: 'Nenhuma medição de ' + pessoa + ' ainda.' })));
     const labels = B.map((b) => fmtDate(b.data));
-    chart(c1.querySelector('canvas'), { type: 'line', data: { labels, datasets: [{ label: 'Peso (kg)', data: B.map((b) => b.peso) }].concat(st.saude && st.saude.metaPeso ? [{ label: 'Meta', data: B.map(() => st.saude.metaPeso), pointRadius: 0, borderDash: [4, 4] }] : []) } });
+    const metaPeso = pessoa === 'Vinicius' && st.saude && st.saude.metaPeso;
+    chart(c1.querySelector('canvas'), { type: 'line', data: { labels, datasets: [{ label: 'Peso (kg)', data: B.map((b) => b.peso) }].concat(metaPeso ? [{ label: 'Meta', data: B.map(() => metaPeso), pointRadius: 0, borderDash: [4, 4] }] : []) } });
     chart(c2.querySelector('canvas'), { type: 'line', data: { labels, datasets: [{ label: 'Gordura %', data: B.map((b) => b.gordura) }, { label: 'Músculo (kg)', data: B.map((b) => b.mme) }] } });
+  }
+
+  /* Comparativo: cada pessoa como uma linha, no tempo real (datas diferentes não se perdem) */
+  function renderComparar(seletor) {
+    const ser = PESSOAS.map((p) => ({ p, B: sorted(p) }));
+    const datas = Array.from(new Set(ser.flatMap((x) => x.B.map((b) => b.data)))).sort();
+    const linha = (B, key) => datas.map((d) => { const b = B.find((x) => x.data === d); return b && b[key] !== '' && b[key] != null ? Number(b[key]) : null; });
+    const boxes = [['peso', 'Peso (kg)'], ['gordura', 'Gordura corporal (%)'], ['mme', 'Músculo esquelético (kg)'], ['visceral', 'Gordura visceral']].map(([k, t]) => ({ k, t, box: chartBox(220) }));
+    const ultimo = (B) => B[B.length - 1] || {};
+    const primeiro = (B) => B[0] || {};
+    view.replaceChildren(seletor,
+      section('Resumo', null, table([
+        { key: 'p', label: 'Pessoa' },
+        { key: 'n', label: 'Medições', align: 'right' },
+        { key: 'peso', label: 'Peso atual', align: 'right' },
+        { key: 'dp', label: 'Δ peso', align: 'right' },
+        { key: 'gord', label: 'Gordura atual', align: 'right' },
+        { key: 'dg', label: 'Δ gordura', align: 'right' }
+      ], ser.map(({ p, B }) => ({ p, n: B.length, peso: fmt1(ultimo(B).peso), dp: delta(ultimo(B).peso, primeiro(B).peso) || '—', gord: fmt1(ultimo(B).gordura), dg: delta(ultimo(B).gordura, primeiro(B).gordura) || '—' })))),
+      h('div', { class: 'grid g2' }, boxes.map((b) => section(b.t, null, b.box))),
+      h('p', { class: 'muted small' }, 'Os Δ contam da primeira à última medição de cada pessoa. Só Vinicius tem treinos registrados, então a comparação é de composição corporal.'));
+    boxes.forEach((b) => chart(b.box.querySelector('canvas'), { type: 'line', data: { labels: datas.map(fmtDate), datasets: ser.map(({ p, B }) => ({ label: p, data: linha(B, b.k), spanGaps: true })) } }));
   }
 
   async function editBal(row) {
     row = row || {};
     await form({
       title: row.id ? 'Editar medição' : 'Nova medição', fields: [
+        { name: 'pessoa', label: 'Pessoa', type: 'select', options: PESSOAS, value: row.pessoa || (pessoa === 'Comparar' ? 'Vinicius' : pessoa) },
         { name: 'data', label: 'Data', type: 'date', value: row.data || today(), required: true },
         { name: 'condicao', label: 'Condição', type: 'select', options: ['Jejum matinal', 'Fora do jejum', 'Pós-treino'], value: row.condicao },
         { name: 'peso', label: 'Peso (kg)', type: 'number', value: row.peso, required: true },
@@ -66,12 +96,16 @@
         { name: 'visceral', label: 'Gordura visceral', type: 'number', value: row.visceral },
         { name: 'agua', label: 'Água (%)', type: 'number', value: row.agua },
         { name: 'proteina', label: 'Proteína (%)', type: 'number', value: row.proteina },
-        { name: 'foto', label: row.fotoId ? 'Trocar foto da balança' : 'Foto da balança', type: 'file', accept: 'image/*', required: !row.fotoId, full: true, hint: 'A foto vai para 05_Pessoal/Registros/Balanca.' },
+        { name: 'imc', label: 'IMC', type: 'number', value: row.imc },
+        { name: 'metabolismo', label: 'Metabolismo basal (kcal)', type: 'number', value: row.metabolismo },
+        { name: 'idadeMetabolica', label: 'Idade metabólica', type: 'number', value: row.idadeMetabolica },
+        { name: 'ossos', label: 'Massa óssea (kg)', type: 'number', value: row.ossos },
+        { name: 'foto', label: row.fotoId ? 'Trocar foto da balança' : 'Foto da balança (opcional)', type: 'file', accept: 'image/*', full: true, hint: 'A foto vai para 05_Pessoal/Registros/Balanca.' },
         { name: 'obs', label: 'Observação', type: 'textarea', value: row.obs, full: true }],
       onSubmit: async (v) => {
         const out = Object.assign({}, row, v);
         delete out.foto;
-        if (v.foto) out.fotoId = (await D.upload('balanca', v.foto, { name: 'balanca_' + v.data + '.jpg' })).id;
+        if (v.foto) out.fotoId = (await D.upload('balanca', v.foto, { name: 'balanca_' + (v.pessoa || 'Vinicius').toLowerCase() + '_' + v.data + '.jpg' })).id;
         upsert('saude_balanca', await S.bal.save(out)); render();
       },
       onDelete: row.id ? async () => { await S.bal.remove(row.id); drop('saude_balanca', row.id); render(); } : null

@@ -5,8 +5,9 @@
 
   const S = {
     orc: D.store('fin_orcamento'), esp: D.store('fin_esporadicas'), lanc: D.store('cartao_lanc'),
-    regras: D.store('cartao_regras'), faturas: D.store('cartao_faturas')
+    regras: D.store('cartao_regras'), faturas: D.store('cartao_faturas'), saldos: D.store('fin_saldos')
   };
+  let cot = null; // cotações de cripto (BRL), buscadas no servidor
   let st = {}, data = {}, user = null, view = null, cartaoMes = ym(today());
 
   const categorias = () => {
@@ -20,7 +21,7 @@
   async function reload() {
     const [s, many] = await Promise.all([
       D.settings.get('personal'),
-      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa'] })
+      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa', 'fin_saldos', 'imovel_parcelas'] })
     ]);
     st = s; data = many.data;
   }
@@ -46,54 +47,136 @@
   }
 
   /* ---------------- visão geral ---------------- */
+  const OBJ = ['Reserva', 'Obra', 'Reforma', 'Livre'];
+  const contas = () => st.contas || [];
+  const cripto = () => st.cripto || [];
+  const criptoValor = (c) => (cot && cot.brl && cot.brl[c.moeda] ? cot.brl[c.moeda] * (Number(c.quantidade) || 0) : 0);
+  const porObjetivo = () => {
+    const o = { Reserva: 0, Obra: 0, Reforma: 0, Livre: 0 };
+    contas().forEach((c) => { o[c.objetivo || 'Livre'] = (o[c.objetivo || 'Livre'] || 0) + (Number(c.saldo) || 0); });
+    o.Cripto = sum(cripto(), criptoValor);
+    return o;
+  };
+  // próxima intermediária (parcela tipo Intermediária ainda não paga) vira a meta da provisão de obra
+  const proxIntermediaria = () => (data.imovel_parcelas || []).filter((p) => /interm/i.test((p.tipo || '') + ' ' + (p.descricao || '')) && !p.pago && p.data >= today())
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)))[0];
+
   function renderVisao() {
     const renda = Number(st.renda) || 0;
     const sobra = renda - orcado();
-    const di = Number(st.saldoDI) || 0, metaRes = Number(st.metaReserva) || 0, metaRef = Number(st.metaReforma) || 0;
-    const reserva = metaRes ? di / metaRes : 0;
-    const fundo = Math.max(0, di - metaRes);
+    const o = porObjetivo();
+    const metaRes = Number(st.metaReserva) || 0, metaRef = Number(st.metaReforma) || 0;
+    const inter = proxIntermediaria();
+    const metaObra = inter ? Number(inter.valor) || 0 : Number(st.metaObra) || 0;
+    const total = o.Reserva + o.Obra + o.Reforma + o.Livre + o.Cripto;
     const mes = ym(today());
+    const ultimaAtt = contas().map((c) => c.atualizado).filter(Boolean).sort().pop();
 
-    // Repasses de lucro da Dungeon Co. para Vinicius entram aqui automaticamente
     const repasses = (data.caixa || []).filter((r) => r.tipo === 'Saída' && r.categoria === 'Repasse' && /vin/i.test(r.para || ''))
       .sort((a, b) => String(b.data).localeCompare(String(a.data)));
     const repMes = sum(repasses.filter((r) => ym(r.data) === mes), (r) => r.valor);
 
-    const donut = chartBox(240);
+    const meta = (titulo, atual, alvo, nota) => h('div', { style: 'margin-top:12px' },
+      h('div', { class: 'row' }, h('b', {}, titulo), h('span', { class: 'spacer' }), h('span', { class: 'muted' }, brl(Math.min(atual, alvo || atual)) + ' de ' + brl(alvo))),
+      progress(alvo ? atual / alvo : 0, alvo && atual >= alvo ? 'ok' : 'warn'), nota ? h('p', { class: 'muted small' }, nota) : null);
+
+    const donut = chartBox(240), evol = chartBox(220);
+    const hist = (data.fin_saldos || []).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
     view.replaceChildren(
       h('div', { class: 'grid g4' },
         kpi('Renda mensal', brl(renda), 'base do orçamento'),
         kpi('Orçado', brl(orcado()), 'inclui ' + brl(provisaoEsp()) + ' de provisão'),
         kpi('Sobra prevista', brl(sobra), renda ? pct(sobra / renda) + ' da renda' : '', sobra >= 0 ? 'ok' : 'err'),
-        kpi('Repasses da Dungeon Co.', brl(repMes), 'recebidos neste mês', repMes ? 'ok' : '')),
+        kpi('Patrimônio', brl(total), ultimaAtt ? 'saldos de ' + fmtDate(ultimaAtt) : 'informe os saldos')),
       h('div', { class: 'grid g2' },
-        section('Metas', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar parâmetros')],
-          h('div', {}, h('div', { class: 'row' }, h('b', {}, 'Reserva de emergência'), h('span', { class: 'spacer' }), h('span', { class: 'muted' }, brl(Math.min(di, metaRes)) + ' de ' + brl(metaRes))), progress(reserva, reserva >= 1 ? 'ok' : 'warn')),
-          h('div', { style: 'margin-top:14px' }, h('div', { class: 'row' }, h('b', {}, 'Fundo de reforma'), h('span', { class: 'spacer' }), h('span', { class: 'muted' }, brl(fundo) + ' de ' + brl(metaRef))), progress(metaRef ? fundo / metaRef : 0),
-            h('p', { class: 'muted small' }, 'O fundo de reforma é o que passa da reserva no saldo DI.')),
-          h('div', { class: 'note', style: 'margin-top:12px' }, 'Atualize saldos e renda sempre que receber, em "Editar parâmetros".')),
-        section('Para onde vai o orçamento', null, donut)),
+        section('Metas', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar metas')],
+          meta('Reserva de emergência', o.Reserva, metaRes, 'Contas marcadas como Reserva.'),
+          meta('Provisão da obra', o.Obra, metaObra, inter ? 'Intermediária de ' + fmtDate(inter.data) + ' (valor corrigido pelo INCC até o vencimento).' : 'Contas marcadas como Obra.'),
+          meta('Fundo de reforma', o.Reforma, metaRef, st.metaReformaData ? 'Até ' + fmtDate(st.metaReformaData) + '.' : 'Contas marcadas como Reforma.')),
+        section('Onde está o dinheiro', null, donut)),
+      section('Contas e investimentos', [
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editConta() }, 'Nova conta'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editCripto() }, 'Cripto'),
+        h('button', { class: 'btn sm', type: 'button', onclick: atualizarSaldos }, 'Atualizar saldos')],
+        table([
+          { key: 'nome', label: 'Conta' }, { key: 'instituicao', label: 'Instituição' },
+          { key: 'objetivo', label: 'Objetivo', render: (r) => h('span', { class: 'tag' }, r.objetivo || 'Livre') },
+          { key: 'saldo', label: 'Saldo', align: 'right', fmt: brl },
+          { key: 'atualizado', label: 'Atualizado', fmt: fmtDate }
+        ], contas(), { onEdit: editConta, empty: 'Nenhuma conta cadastrada.' }),
+        cripto().length ? h('div', { style: 'margin-top:10px' },
+          table([
+            { key: 'moeda', label: 'Cripto' }, { key: 'quantidade', label: 'Quantidade', align: 'right', fmt: (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 10 }) },
+            { key: 'preco', label: 'Cotação', align: 'right', render: (r) => (cot && cot.brl[r.moeda] ? brl(cot.brl[r.moeda]) : '—') },
+            { key: 'valor', label: 'Valor', align: 'right', render: (r) => (cot ? brl(criptoValor(r)) : '…') }
+          ], cripto()),
+          h('p', { class: 'muted small' }, cot ? 'Cotação pública da CoinGecko às ' + new Date(cot.at).toLocaleTimeString('pt-BR').slice(0, 5) + '. Só as moedas saem do servidor, nunca as quantidades.' : 'Buscando cotações…')) : null),
+      hist.length > 1 ? section('Evolução do patrimônio', null, evol) : null,
       section('Repasses de lucro da Dungeon Co.', null,
-        h('p', { class: 'muted small' }, 'Entram aqui sozinhos quando um repasse para Vinicius é registrado no caixa da Dungeon Co. Saldo total: ' + brl((Number(st.saldoCC) || 0) + di + (Number(st.saldoCDB) || 0)) + '.'),
+        h('p', { class: 'muted small' }, 'Entram aqui sozinhos quando um repasse para Vinicius é registrado no caixa da Dungeon Co. Neste mês: ' + brl(repMes) + '.'),
         table([{ key: 'data', label: 'Data', fmt: fmtDate }, { key: 'descricao', label: 'Descrição' }, { key: 'valor', label: 'Valor', align: 'right', fmt: brl }], repasses.slice(0, 12),
           { empty: 'Nenhum repasse registrado ainda.', foot: repasses.length ? h('tr', {}, h('td', { colspan: 2 }, 'Total no ano'), h('td', { class: 'right' }, brl(sum(repasses.filter((r) => String(r.data).slice(0, 4) === mes.slice(0, 4)), (r) => r.valor)))) : null })));
 
-    const rows = (data.fin_orcamento || []).filter((r) => r.valor > 0);
-    const labels = rows.map((r) => r.categoria).concat(provisaoEsp() ? ['Esporádicas (provisão)'] : []);
-    const vals = rows.map((r) => r.valor).concat(provisaoEsp() ? [provisaoEsp()] : []);
-    chart(donut.querySelector('canvas'), { type: 'doughnut', money: true, data: { labels, datasets: [{ data: vals }] }, options: { plugins: { legend: { position: 'right' } } } });
+    const parts = ['Reserva', 'Obra', 'Reforma', 'Livre', 'Cripto'].filter((k) => o[k] > 0);
+    chart(donut.querySelector('canvas'), { type: 'doughnut', money: true, data: { labels: parts, datasets: [{ data: parts.map((k) => o[k]) }] }, options: { plugins: { legend: { position: 'right' } } } });
+    if (hist.length > 1) chart(evol.querySelector('canvas'), { type: 'line', money: true, data: { labels: hist.map((x) => fmtDate(x.data)), datasets: [{ label: 'Patrimônio', data: hist.map((x) => x.total) }] }, options: { plugins: { legend: { display: false } } } });
+    if (cripto().length && !cot) D.api('cotacoes').then((c) => { cot = c; if (current === 'visao') render(); }).catch(() => { cot = { at: new Date().toISOString(), brl: {} }; });
   }
 
   async function editParams() {
     await form({
-      title: 'Parâmetros pessoais', fields: [
-        { name: 'renda', label: 'Renda mensal líquida', type: 'number', value: st.renda },
-        { name: 'saldoCC', label: 'Saldo conta corrente', type: 'number', value: st.saldoCC },
-        { name: 'saldoDI', label: 'Saldo DI (reserva + reforma)', type: 'number', value: st.saldoDI },
-        { name: 'saldoCDB', label: 'Saldo CDB', type: 'number', value: st.saldoCDB },
+      title: 'Renda e metas', fields: [
+        { name: 'renda', label: 'Renda mensal de referência', type: 'number', value: st.renda },
         { name: 'metaReserva', label: 'Meta da reserva de emergência', type: 'number', value: st.metaReserva },
-        { name: 'metaReforma', label: 'Meta do fundo de reforma', type: 'number', value: st.metaReforma }],
-      onSubmit: async (v) => { st = await D.settings.set('personal', v); toast('Parâmetros salvos.'); render(); }
+        { name: 'metaObra', label: 'Provisão da obra (se não houver intermediária cadastrada)', type: 'number', value: st.metaObra },
+        { name: 'metaReforma', label: 'Meta do fundo de reforma', type: 'number', value: st.metaReforma },
+        { name: 'metaReformaData', label: 'Prazo da meta de reforma', type: 'date', value: st.metaReformaData }],
+      onSubmit: async (v) => { st = await D.settings.set('personal', v); toast('Metas salvas.'); render(); }
+    });
+  }
+
+  async function editConta(row) {
+    const i = row ? contas().indexOf(row) : -1;
+    row = row || {};
+    await form({
+      title: i >= 0 ? 'Editar conta' : 'Nova conta', fields: [
+        { name: 'nome', label: 'Conta ou aplicação', value: row.nome, required: true },
+        { name: 'instituicao', label: 'Instituição', value: row.instituicao },
+        { name: 'objetivo', label: 'Objetivo', type: 'select', options: OBJ, value: row.objetivo || 'Livre' },
+        { name: 'saldo', label: 'Saldo atual', type: 'number', value: row.saldo }],
+      onSubmit: async (v) => {
+        const list = contas().slice(); const item = Object.assign({}, row, v, { atualizado: today() });
+        if (i >= 0) list[i] = item; else list.push(item);
+        st = await D.settings.set('personal', { contas: list }); render();
+      },
+      onDelete: i >= 0 ? async () => { const list = contas().slice(); list.splice(i, 1); st = await D.settings.set('personal', { contas: list }); render(); } : null
+    });
+  }
+
+  async function editCripto() {
+    const atual = Object.fromEntries(cripto().map((c) => [c.moeda, c.quantidade]));
+    await form({
+      title: 'Quantidades em cripto', fields: ['ETH', 'BTC', 'SXT', 'ETHW'].map((m) => ({ name: m, label: m, type: 'number', value: atual[m] ?? '' })),
+      onSubmit: async (v) => {
+        const list = Object.keys(v).filter((k) => Number(v[k]) > 0).map((k) => ({ moeda: k, quantidade: Number(v[k]) }));
+        st = await D.settings.set('personal', { cripto: list }); render();
+      }
+    });
+  }
+
+  async function atualizarSaldos() {
+    if (!contas().length) return editConta();
+    await form({
+      title: 'Saldos de hoje', fields: contas().map((c, i) => ({ name: 'c' + i, label: c.nome + (c.instituicao ? ' (' + c.instituicao + ')' : ''), type: 'number', value: c.saldo })),
+      onSubmit: async (v) => {
+        const list = contas().map((c, i) => Object.assign({}, c, { saldo: Number(v['c' + i]) || 0, atualizado: today() }));
+        st = await D.settings.set('personal', { contas: list });
+        const o = porObjetivo();
+        const snap = { data: today(), total: o.Reserva + o.Obra + o.Reforma + o.Livre + o.Cripto, reserva: o.Reserva, obra: o.Obra, reforma: o.Reforma, livre: o.Livre, cripto: o.Cripto };
+        const prev = (data.fin_saldos || []).find((x) => x.data === snap.data);
+        upsert('fin_saldos', await S.saldos.save(Object.assign({}, prev || {}, snap)));
+        toast('Saldos atualizados.'); render();
+      }
     });
   }
 
@@ -290,15 +373,16 @@
     await form({
       title: 'Importar fatura do cartão', submitLabel: 'Ler arquivo', fields: [
         { name: 'fatura', label: 'Mês da fatura', type: 'month', value: cartaoMes, required: true },
-        { name: 'arquivo', label: 'Arquivo (CSV, OFX ou PDF)', type: 'file', accept: '.csv,.ofx,.txt,.pdf', required: true, full: true,
-          hint: 'CSV e OFX são lidos aqui mesmo. PDF é lido pela IA no servidor. O arquivo original fica guardado em Faturas_Cartao.' }],
+        { name: 'arquivo', label: 'Arquivo (XLSX do Itaú, CSV, OFX ou PDF)', type: 'file', accept: '.xlsx,.csv,.ofx,.txt,.pdf', required: true, full: true,
+          hint: 'XLSX, CSV e OFX são lidos aqui mesmo. PDF é lido pela IA no servidor. O arquivo original fica guardado em Faturas_Cartao.' }],
       onSubmit: async (v) => {
         const file = v.arquivo;
         if (!file) throw new Error('Escolha um arquivo.');
         const nome = 'fatura_' + v.fatura + '_' + file.name;
         const saved = await D.upload('faturas', file, { compress: false, name: nome });
         let items;
-        if (/\.pdf$/i.test(file.name)) items = (await D.api('parseFatura', { fileId: saved.id })).items || [];
+        if (/\.xlsx$/i.test(file.name)) { const r = parseXlsxFatura(await D.readXlsx(file), v.fatura); items = r.items; if (r.fatura) v.fatura = r.fatura; }
+        else if (/\.pdf$/i.test(file.name)) items = (await D.api('parseFatura', { fileId: saved.id })).items || [];
         else {
           let text = await D.fileToText(file);
           if (text.includes('�')) text = await D.fileToText(file, 'iso-8859-1');
@@ -318,7 +402,7 @@
       let parcela = String(it.parcela || '').trim();
       if (!parcela) { const m = /(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(descricao) || /parc\w*\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})/i.exec(descricao); if (m && +m[1] <= +m[2]) parcela = m[1] + '/' + m[2]; }
       return { data: it.data, descricao, valor: Number(it.valor) || 0, parcela, fatura };
-    }).filter((r) => r.descricao && r.valor && r.data && !/pagamento.*(fatura|efetuado)|pagto\s+fatura|pag\s+boleto/i.test(r.descricao));
+    }).filter((r) => r.descricao && r.valor && r.data && !/pagamento.*(fatura|efetuado|com saldo)|pagto\s+fatura|pag\s+boleto|controle de saldo/i.test(r.descricao));
     const neg = out.filter((r) => r.valor < 0).length;
     if (neg > out.length / 2) out.forEach((r) => { r.valor = -r.valor; }); // alguns bancos exportam compras como negativas
     out.forEach((r) => { r.valor = Math.round(r.valor * 100) / 100; r.categoria = categorizar(r.descricao); r.hash = [r.data, r.descricao.toLowerCase(), r.valor.toFixed(2), r.parcela].join('|'); });
@@ -383,6 +467,32 @@
       const c = splitCSVLine(l, sep);
       return { data: parseDate(c[iD], fatura), descricao: c[iT], valor: toNum(String(c[iV] || '').replace(/[R$\s]/g, '')) };
     });
+  }
+
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  /** Demonstrativo do Itaú em .xlsx: acha a linha de cabeçalho (Data, Lançamento, Valor) e o mês no título. */
+  function parseXlsxFatura(sheets, fatura) {
+    const sh = sheets[0]; if (!sh) return { items: [] };
+    let mes = '';
+    const t = /-\s*([a-zç]+)\s*\/?\s*(\d{4})/i.exec(sh.name || '');
+    if (t && MESES.indexOf(t[1].toLowerCase()) >= 0) mes = t[2] + '-' + String(MESES.indexOf(t[1].toLowerCase()) + 1).padStart(2, '0');
+    let hi = -1, iD = -1, iT = -1, iP = -1, iV = -1;
+    sh.rows.forEach((r, i) => {
+      if (hi >= 0) return;
+      const low = r.map((x) => String(x).toLowerCase().trim());
+      const d = low.indexOf('data'), l = low.findIndex((x) => /lan[cç]amento|descri/.test(x)), v = low.indexOf('valor');
+      if (d >= 0 && l >= 0 && v >= 0) { hi = i; iD = d; iT = l; iV = v; iP = low.findIndex((x) => /parcel/.test(x)); }
+    });
+    if (hi < 0) return { items: [], fatura: mes };
+    const items = [];
+    for (const r of sh.rows.slice(hi + 1)) {
+      const d = r[iD]; if (d === '' || d == null) continue;
+      const data = typeof d === 'number' ? D.excelDate(d) : parseDate(d, mes || fatura);
+      if (!data) continue;
+      const pm = /(\d+)\s*de\s*(\d+)/i.exec(String(r[iP] || ''));
+      items.push({ data, descricao: String(r[iT] || ''), valor: typeof r[iV] === 'number' ? r[iV] : toNum(String(r[iV]).replace(/[R$\s]/g, '')), parcela: pm ? pm[1] + '/' + pm[2] : '' });
+    }
+    return { items, fatura: mes };
   }
 
   function parseOFX(text) {
