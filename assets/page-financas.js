@@ -396,6 +396,8 @@
     if (lido) await revisarImportacao(lido.items, lido.fatura, lido.saved);
   }
 
+  const hashLanc = (r) => [r.data, String(r.descricao).toLowerCase(), (Number(r.valor) || 0).toFixed(2), r.parcela || ''].join('|');
+
   function normalizar(items, fatura) {
     const out = items.map((it) => {
       const descricao = String(it.descricao || '').replace(/\s+/g, ' ').trim();
@@ -405,12 +407,12 @@
     }).filter((r) => r.descricao && r.valor && r.data && !/pagamento.*(fatura|efetuado|com saldo)|pagto\s+fatura|pag\s+boleto|controle de saldo/i.test(r.descricao));
     const neg = out.filter((r) => r.valor < 0).length;
     if (neg > out.length / 2) out.forEach((r) => { r.valor = -r.valor; }); // alguns bancos exportam compras como negativas
-    out.forEach((r) => { r.valor = Math.round(r.valor * 100) / 100; r.categoria = categorizar(r.descricao); r.hash = [r.data, r.descricao.toLowerCase(), r.valor.toFixed(2), r.parcela].join('|'); });
+    out.forEach((r) => { r.valor = Math.round(r.valor * 100) / 100; r.categoria = categorizar(r.descricao); r.hash = hashLanc(r); });
     return out;
   }
 
   async function revisarImportacao(items, fatura, file) {
-    const existentes = new Set((data.cartao_lanc || []).map((r) => r.hash));
+    const existentes = new Set((data.cartao_lanc || []).map((r) => r.hash || hashLanc(r)));
     const novos = items.filter((r) => !existentes.has(r.hash));
     const dup = items.length - novos.length;
     const semCat = novos.filter((r) => r.categoria === 'Sem categoria').length;
