@@ -1,12 +1,12 @@
-/* Pessoal • Imóvel (resumo do contrato, parcelas, evolução de obra e reforma) */
+/* Pessoal • Imóvel (quanto já pagou, quanto falta, progressão, parcelas e reforma) */
 (function () {
   const D = Dash;
   const { h, brl, pct, kpi, progress, table, form, section, chart, chartBox, sum, ym, today, monthLabel, fmtDate, toast, busy } = D;
   const S = { parc: D.store('imovel_parcelas'), ref: D.store('imovel_reforma') };
 
   let st = {}, data = {}, view, current = 'resumo';
-  let chartScope = 'all'; // 'all' | 'pend'
-  let filtroStatus = 'all'; // 'all' | 'pend' | 'pago'
+  let chartScope = 'pend'; // 'pend' | 'all'
+  let filtroStatus = 'all';
   let filtroTipo = 'all';
   let filtroBusca = '';
   let filtroFaseRef = 'all';
@@ -44,8 +44,7 @@
       h('div', { class: 'page-head' },
         h('div', {},
           h('h1', {}, 'Imóvel'),
-          h('p', { class: 'muted' }, 'Contrato, evolução da obra, parcelas da construtora, encargos da Caixa e reforma.')),
-        h('a', { class: 'btn ghost', href: 'simulador-price/' }, 'Abrir simulador Price')),
+          h('p', { class: 'muted' }, 'Quanto já foi pago, quanto falta pagar, progressão da obra e planejamento da reforma.'))),
       D.tabs([['resumo', 'Resumo'], ['parcelas', 'Parcelas'], ['reforma', 'Reforma']], (k) => { current = k; render(); }),
       view);
     mount(view, h('p', { class: 'muted' }, 'Carregando…'));
@@ -78,7 +77,6 @@
     const caixaPagas = P.filter((p) => p.pago && isCaixaObra(p));
     const caixaPend = P.filter((p) => !p.pago && isCaixaObra(p));
     const outrasPagas = P.filter((p) => p.pago && !isConstrutora(p) && !isCaixaObra(p));
-    const todasPend = P.filter((p) => !p.pago);
 
     const pagoConst = sum(constPagas, (p) => p.valor);
     const aPagarConst = sum(constPend, (p) => p.valor);
@@ -87,24 +85,27 @@
     const ultimaConst = constPend[constPend.length - 1];
 
     const pagoCaixa = sum(caixaPagas, (p) => p.valor);
-    const proxCaixa = caixaPend[0];
-    const ultCaixa = caixaPagas[caixaPagas.length - 1];
+    const refTotal = sum(R, (r) => r.estimado);
+    const refFase1 = sum(R.filter((r) => (r.fase || 'Para mudar') === 'Para mudar'), (r) => r.estimado);
+    const refPago = sum(R, (r) => r.pago);
+
+    const totalJaPago = pagoConst + pagoCaixa + sum(outrasPagas, (p) => p.valor) + refPago;
 
     const contrato = Number(info.valorContrato) || 0;
     const financiado = Number(info.financiadoCaixa) || Number((st.sim || {}).saldo) || 0;
     const liberado = Number(info.liberadoCaixa) || 0;
     const aLiberar = Math.max(0, financiado - liberado);
-    const pctObra = financiado > 0 ? liberado / financiado : 0;
+    const valorMercado = Number(info.valorMercado) || contrato;
 
-    const refTotal = sum(R, (r) => r.estimado);
-    const refFase1 = sum(R.filter((r) => (r.fase || 'Para mudar') === 'Para mudar'), (r) => r.estimado);
-    const refPago = sum(R, (r) => r.pago);
-    const metaRef = Number(st.metaReforma) || 0;
-    const saldoRefContas = sum((st.contas || []).filter((c) => c.objetivo === 'Reforma'), (c) => c.saldo);
+    const faltaTotalContrato = aPagarConst + financiado;
+    const patrimonioLiquido = Math.max(0, valorMercado - faltaTotalContrato);
+    const custoTotalSemJurosFin = totalConst + financiado + pagoCaixa + refTotal;
+    const resultadoMercado = valorMercado - (totalConst + financiado);
 
     const mesesChaves = monthsUntil(info.entrega);
     const area = Number(info.area) || 0;
-    const proxGeral = todasPend[0];
+    const saldoRefContas = sum((st.contas || []).filter((c) => c.objetivo === 'Reforma'), (c) => c.saldo);
+    const metaRef = Number(st.metaReforma) || 0;
 
     const metaRow = (titulo, atual, alvo, nota, tone) => {
       const ratio = alvo > 0 ? atual / alvo : 0;
@@ -117,62 +118,90 @@
         nota ? h('p', { class: 'meta-foot' }, nota) : null);
     };
 
-    // Fluxo mensal (barras empilhadas)
-    const boxFluxo = chartBox(270);
-    const boxCaixa = chartBox(220);
-    const caixaSerie = P.filter((p) => isCaixaObra(p));
+    const boxProg = chartBox(260);
+    const boxFluxo = chartBox(260);
 
     const scopeSwitch = h('div', { class: 'seg-switch' },
-      [['all', 'Tudo'], ['pend', 'Só pendentes']].map(([k, lab]) =>
+      [['pend', 'Falta pagar'], ['all', 'Histórico completo']].map(([k, lab]) =>
         h('button', { type: 'button', class: chartScope === k ? 'active' : '', onclick: () => { chartScope = k; render(); } }, lab)));
 
     const kvItems = [
-      ['Valor de contrato', contrato ? brl(contrato) : '—'],
-      ['Área privativa', area ? area.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' m²' + (contrato ? ' (' + brl(contrato / area) + '/m²)' : '') : '—'],
-      ['Assinatura', info.assinatura ? fmtDate(info.assinatura) : '—'],
-      ['Previsão das chaves', info.entrega ? fmtDate(info.entrega) + (mesesChaves !== null && mesesChaves > 0 ? ' (' + mesesChaves + ' meses)' : '') : '—'],
-      ['Financiamento Caixa', financiado ? brl(financiado) : '—'],
-      ['Já desembolsado (total)', brl(pagoConst + pagoCaixa + sum(outrasPagas, (p) => p.valor) + refPago)]
+      ['Valor do contrato', contrato ? brl(contrato) : '—'],
+      ['Valor estimado de mercado', valorMercado ? brl(valorMercado) + (valorMercado !== contrato ? ' (' + (valorMercado > contrato ? '+' : '') + brl(valorMercado - contrato) + ')' : '') : '—'],
+      ['Área privativa', area ? area.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' m²' + (valorMercado ? ' · ' + brl(valorMercado / area) + '/m²' : '') : '—'],
+      ['Assinatura → Chaves', (info.assinatura ? fmtDate(info.assinatura) : '—') + ' → ' + (info.entrega ? fmtDate(info.entrega) : '—')],
+      ['Falta na construtora', brl(aPagarConst) + (inccPct > 0 && aPagarConst > 0 ? ' (~' + brl(aPagarConstINCC) + ' c/ INCC)' : '')],
+      ['Dívida Caixa (pós-chaves)', financiado ? brl(financiado) : '—']
     ];
 
     mount(view,
       h('div', { class: 'grid g4' },
-        kpi('Valor de contrato', brl(contrato), info.entrega ? 'chaves em ' + fmtDate(info.entrega) + (mesesChaves > 0 ? ' · ' + mesesChaves + 'm' : '') : 'defina em Dados do imóvel', 'accent'),
-        kpi('Construtora paga', brl(pagoConst), (totalConst ? pct(pagoConst / totalConst, 1) + ' · ' : '') + 'faltam ' + brl(aPagarConst) + (constPend.length ? ' (' + constPend.length + ' parc.)' : ''), constPend.length ? '' : 'ok'),
-        kpi('Repasse Caixa (obra)', liberado > 0 ? brl(liberado) : 'Informe extrato', liberado > 0 && financiado > 0 ? pct(pctObra, 1) + ' de ' + brl(financiado) + ' · a liberar ' + brl(aLiberar) : 'atualize em Dados do imóvel', liberado > 0 ? 'ok' : 'warn'),
-        kpi('Encargos de obra (Caixa)', brl(pagoCaixa), proxCaixa ? 'próximo ' + fmtDate(proxCaixa.data) + ' · ' + brl(proxCaixa.valor) : (ultCaixa ? 'último ' + brl(ultCaixa.valor) : 'nenhum registrado'), proxCaixa ? 'warn' : '')),
+        kpi('Já pago até hoje', brl(totalJaPago), 'construtora ' + brl(pagoConst) + (pagoCaixa ? ' · obra Caixa ' + brl(pagoCaixa) : ''), 'ok'),
+        kpi('Falta pagar (construtora)', brl(aPagarConst),
+          constPend.length
+            ? constPend.length + ' parcelas' + (ultimaConst ? ' até ' + monthLabel(ym(ultimaConst.data)) : '') + (inccPct > 0 ? ' · ~' + brl(aPagarConstINCC) + ' c/ INCC' : '')
+            : 'construtora quitada',
+          constPend.length ? 'warn' : 'ok'),
+        kpi('Saldo a financiar (Caixa)', brl(financiado),
+          liberado > 0 && financiado > 0
+            ? pct(liberado / financiado, 1) + ' liberado na obra (' + brl(liberado) + ')'
+            : (mesesChaves > 0 ? 'inicia após as chaves (' + mesesChaves + 'm)' : 'informe repasse em Editar'),
+          'accent'),
+        kpi('Patrimônio já seu no imóvel', brl(patrimonioLiquido),
+          valorMercado > contrato
+            ? 'valorização ' + brl(valorMercado - contrato) + ' · resultado vs contrato ' + (resultadoMercado >= 0 ? '+' : '') + brl(resultadoMercado)
+            : 'valor de mercado (' + brl(valorMercado) + ') menos saldo devedor',
+          resultadoMercado >= 0 ? 'ok' : '')),
+      section('Progressão do pagamento e da obra', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar dados do imóvel')],
+        h('div', { class: 'meta-list' },
+          metaRow('Construtora (entrada + mensais + intermediárias)', pagoConst, totalConst,
+            constPend.length
+              ? 'Já pagou ' + pct(totalConst ? pagoConst / totalConst : 0, 1) + '. Faltam ' + brl(aPagarConst) + (inccPct > 0 ? ' (~' + brl(aPagarConstINCC) + ' projetado com ' + inccPct.toLocaleString('pt-BR') + '% INCC/mês)' : '') + '.'
+              : 'Todas as parcelas da construtora estão pagas.', 'ok'),
+          metaRow('Evolução de obra · Liberação da Caixa', liberado, financiado,
+            financiado > 0
+              ? (liberado > 0
+                ? 'Já liberado: ' + brl(liberado) + ' · A liberar até as chaves: ' + brl(aLiberar) + '. Juros de obra pagos até agora: ' + brl(pagoCaixa) + '.'
+                : 'Informe "Já liberado pela Caixa" em Editar dados do imóvel (do extrato da Casaviva) para acompanhar o avanço da construção.')
+              : 'Configure o valor financiado em Editar dados do imóvel.', liberado > 0 ? 'info' : 'warn'),
+          metaRow('Fundo de reforma', saldoRefContas + refPago, metaRef || refTotal,
+            'Fase 1 (para mudar): ' + brl(refFase1) + ' · Escopo completo: ' + brl(refTotal) + (custoTotalSemJurosFin ? ' · Custo total projetado (imóvel + reforma): ' + brl(custoTotalSemJurosFin) + '.' : '.'), 'warn'))),
       h('div', { class: 'grid g2' },
-        section('Progresso da obra e do contrato', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Dados do imóvel')],
-          h('div', { class: 'meta-list' },
-            metaRow('Construtora (entrada + mensais + intermediárias)', pagoConst, totalConst,
-              constPend.length
-                ? 'Restam ' + brl(aPagarConst) + ' base extrato' + (inccPct > 0 ? ' (~' + brl(aPagarConstINCC) + ' projetado a ' + inccPct.toLocaleString('pt-BR') + '% INCC/mês)' : '') + (ultimaConst ? '. Acaba em ' + monthLabel(ym(ultimaConst.data)) + '.' : '.')
-                : 'Todas as parcelas da construtora pagas.', 'ok'),
-            metaRow('Evolução de obra · Liberação da Caixa', liberado, financiado,
-              financiado > 0
-                ? (liberado > 0
-                  ? 'A liberar: ' + brl(aLiberar) + '. Os juros de obra sobem proporcionalmente até 100% da liberação (não abatem o saldo devedor).'
-                  : 'Informe o "Total Pago Financiamento" do seu extrato da Casaviva em Dados do imóvel para acompanhar o avanço da obra.')
-                : 'Configure o valor financiado em Dados do imóvel ou no Simulador Price.', liberado > 0 ? 'info' : 'warn'),
-            metaRow('Reforma (meta do fundo × estimado total)', saldoRefContas + refPago, metaRef || refTotal,
-              'Fase 1 (para mudar): ' + brl(refFase1) + ' · Total c/ marcenaria: ' + brl(refTotal) + (metaRef ? ' · Meta: ' + brl(metaRef) : '') + '.', 'warn'))),
-        section('Encargos de obra da Caixa', [h('span', { class: 'tag warn' }, 'Custo de obra (não abate dívida)')],
-          caixaSerie.length > 1
-            ? boxCaixa
-            : h('p', { class: 'muted empty-line' }, 'Cadastre ao menos 2 boletos de Caixa (obra) na aba Parcelas para ver a curva de evolução.'),
-          h('p', { class: 'muted small', style: 'margin-bottom:0' },
-            'Os encargos de obra incidem sobre o valor já liberado pela Caixa à construtora + seguros/taxa. Com 100% liberado, tendem a se aproximar do valor da 1ª prestação Price.'))),
-      section('Desembolso mensal da obra', [scopeSwitch],
-        boxFluxo,
-        h('p', { class: 'muted small', style: 'margin-bottom:0' },
-          proxGeral
-            ? 'Próximo vencimento registrado: ' + fmtDate(proxGeral.data) + ' · ' + (proxGeral.descricao || proxGeral.tipo) + ' (' + brl(proxGeral.valor) + '). O financiamento após as chaves fica no Simulador Price.'
-            : 'Nenhuma parcela pendente registrada.')),
-      section('Ficha do contrato', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar ficha')],
+        section('Progressão acumulada (pago × planejado)', null, boxProg),
+        section('Desembolso mensal (obra)', [scopeSwitch], boxFluxo)),
+      section('Ficha do contrato e valorização', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar dados')],
         h('div', { class: 'kv-grid' }, kvItems.map(([k, v]) => h('div', { class: 'kv-box' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v)))),
         info.obs ? h('div', { class: 'banner', style: 'margin-top:12px' }, info.obs) : null));
 
-    // Gráfico de fluxo mensal
+    // Gráfico 1: Progressão acumulada de pagamentos (realizado vs projetado)
+    const allKeys = Array.from(new Set(P.map((p) => ym(p.data)))).sort();
+    const curYm = ym(today());
+    let accPago = 0, accPrev = 0;
+    const serPago = [], serPrev = [];
+    allKeys.forEach((k) => {
+      const doMesPago = sum(P.filter((p) => p.pago && ym(p.data) === k), (p) => p.valor);
+      const doMesTodos = sum(P.filter((p) => ym(p.data) === k), (p) => valorProjetadoINCC(p, inccPct));
+      accPago += doMesPago;
+      accPrev += doMesTodos;
+      serPago.push(k <= curYm ? Math.round(accPago) : null);
+      serPrev.push(Math.round(accPrev));
+    });
+    if (allKeys.length) {
+      chart(boxProg.querySelector('canvas'), {
+        type: 'line',
+        money: true,
+        data: {
+          labels: allKeys.map(monthLabel),
+          datasets: [
+            { label: 'Já pago (acumulado)', data: serPago, fill: true },
+            { label: 'Previsto total (c/ INCC)', data: serPrev, borderDash: [4, 4], pointRadius: 0 }
+          ]
+        },
+        options: { scales: { x: { ticks: { maxTicksLimit: 9 } } } }
+      });
+    }
+
+    // Gráfico 2: Desembolso mensal (barras empilhadas)
     const baseList = chartScope === 'pend' ? P.filter((p) => !p.pago) : P;
     const keys = Array.from(new Set(baseList.map((p) => ym(p.data)))).sort();
     const ds = [];
@@ -181,24 +210,16 @@
       ds.push({ label: 'Caixa obra (pago)', data: keys.map((k) => sum(baseList.filter((p) => p.pago && isCaixaObra(p) && ym(p.data) === k), (p) => p.valor)) });
     }
     ds.push({ label: 'Construtora (pendente)', data: keys.map((k) => sum(baseList.filter((p) => !p.pago && isConstrutora(p) && !isIntermediaria(p) && ym(p.data) === k), (p) => p.valor)) });
-    ds.push({ label: 'Intermediária (pendente)', data: keys.map((k) => sum(baseList.filter((p) => !p.pago && isIntermediaria(p) && ym(p.data) === k), (p) => p.valor)) });
-    ds.push({ label: 'Caixa obra (pendente)', data: keys.map((k) => sum(baseList.filter((p) => !p.pago && isCaixaObra(p) && ym(p.data) === k), (p) => p.valor)) });
+    ds.push({ label: 'Intermediária', data: keys.map((k) => sum(baseList.filter((p) => !p.pago && isIntermediaria(p) && ym(p.data) === k), (p) => p.valor)) });
+    ds.push({ label: 'Caixa obra', data: keys.map((k) => sum(baseList.filter((p) => !p.pago && isCaixaObra(p) && ym(p.data) === k), (p) => p.valor)) });
     const nonEmptyDs = ds.filter((d) => d.data.some((v) => v > 0));
     if (keys.length && nonEmptyDs.length) {
       chart(boxFluxo.querySelector('canvas'), {
-        type: 'bar', stacked: true, money: true,
-        data: { labels: keys.map(monthLabel), datasets: nonEmptyDs }
-      });
-    }
-
-    if (caixaSerie.length > 1) {
-      chart(boxCaixa.querySelector('canvas'), {
-        type: 'line', money: true,
-        data: {
-          labels: caixaSerie.map((p) => monthLabel(ym(p.data))),
-          datasets: [{ label: 'Encargo mensal Caixa', data: caixaSerie.map((p) => Number(p.valor) || 0), fill: true }]
-        },
-        options: { plugins: { legend: { display: false } } }
+        type: 'bar',
+        stacked: true,
+        money: true,
+        data: { labels: keys.map(monthLabel), datasets: nonEmptyDs },
+        options: { scales: { x: { ticks: { maxTicksLimit: 10 } } } }
       });
     }
   }
@@ -208,12 +229,13 @@
     await form({
       title: 'Dados do imóvel e evolução de obra', fields: [
         { name: 'valorContrato', label: 'Valor de contrato (R$)', type: 'number', value: info.valorContrato },
+        { name: 'valorMercado', label: 'Valor estimado de mercado (R$)', type: 'number', value: info.valorMercado ?? info.valorContrato, hint: 'Usado para acompanhar valorização e patrimônio líquido.' },
         { name: 'area', label: 'Área privativa (m²)', type: 'number', value: info.area },
         { name: 'assinatura', label: 'Data de assinatura', type: 'date', value: info.assinatura },
         { name: 'entrega', label: 'Previsão de entrega das chaves', type: 'date', value: info.entrega },
         { name: 'financiadoCaixa', label: 'Valor financiado Caixa (R$)', type: 'number', value: info.financiadoCaixa ?? (st.sim && st.sim.saldo) },
         { name: 'liberadoCaixa', label: 'Já liberado pela Caixa (extrato)', type: 'number', value: info.liberadoCaixa, hint: 'Veja "Total Pago Financiamento" no extrato da construtora.' },
-        { name: 'inccEstimado', label: 'INCC mensal estimado (% a.m.)', type: 'number', value: info.inccEstimado ?? 0.5, hint: 'Usado para projetar correção das parcelas futuras da construtora.' },
+        { name: 'inccEstimado', label: 'INCC mensal estimado (% a.m.)', type: 'number', value: info.inccEstimado ?? 0.5, hint: 'Projeta correção das parcelas pendentes da construtora.' },
         { name: 'obs', label: 'Anotações e regras do contrato', type: 'textarea', value: info.obs, full: true }],
       onSubmit: async (v) => {
         st = await D.settings.set('personal', { imovel: Object.assign({}, info, v) });
@@ -305,7 +327,7 @@
       title: 'Aplicar correção mensal (INCC) nas pendentes',
       submitLabel: 'Aplicar em ' + pendentes.length + ' parcelas',
       fields: [
-        { name: 'pct', label: 'Variação do mês (%)', type: 'number', step: 'any', value: im().inccEstimado ?? 0.5, required: true, hint: 'Multiplica o valor das ' + pendentes.length + ' parcelas pendentes da construtora por (1 + %/100), refletindo o novo extrato mensal.' }
+        { name: 'pct', label: 'Variação do mês (%)', type: 'number', step: 'any', value: im().inccEstimado ?? 0.5, required: true, hint: 'Multiplica o valor das ' + pendentes.length + ' parcelas pendentes da construtora por (1 + %/100).' }
       ],
       onSubmit: async (v) => {
         const fator = 1 + (Number(v.pct) || 0) / 100;

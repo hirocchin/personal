@@ -1138,13 +1138,13 @@
         { nome: 'Fixos em conta (psicóloga, Comgás, DAS, seguro, igreja)', tipo: 'Gasto', v1: fixosAtual, v3: fixosAtual },
         { nome: 'Moradia (Casaviva + juros de obra / prestação Caixa)', tipo: 'Gasto', v1: 1844, v3: 1354 },
         { nome: 'Contas do apê (condomínio, IPTU, luz, internet)', tipo: 'Gasto', v1: 0, v3: 500 },
-        { nome: 'Cartão essencial (gasolina, farmácia, assinaturas, academia)', tipo: 'Gasto', v1: 790, v3: 1090 },
+        { nome: 'Cartão essencial (gasolina 400, farmácia, assinaturas, academia)', tipo: 'Gasto', v1: 840, v3: 1140 },
         { nome: 'Gastos livres (teto único: restaurantes, lazer, compras, jogos)', tipo: 'Livre', v1: 600, v3: 600 },
         { nome: 'Provisões anuais (Claude anual)', tipo: 'Gasto', v1: espAtual, v3: espAtual },
         { nome: 'Reserva de emergência (piso)', tipo: 'Reserva', v1: 420, v3: 0 },
         { nome: 'Provisão da intermediária (Obra)', tipo: 'Obra', v1: 395, v3: 0 },
-        { nome: 'Fundo da reforma', tipo: 'Reforma', v1: 1020, v3: 0 },
-        { nome: 'Amortização extra (quitação)', tipo: 'Quitação', v1: 0, v3: 1525 }
+        { nome: 'Fundo da reforma', tipo: 'Reforma', v1: 970, v3: 0 },
+        { nome: 'Amortização extra (quitação)', tipo: 'Quitação', v1: 0, v3: 1475 }
       ]
     };
   };
