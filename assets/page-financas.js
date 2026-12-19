@@ -1120,29 +1120,31 @@
     D.askAI(prompt, box);
   }
 
-  /* ---------------- 4. PLANO MENSAL (CALCULADORA) ---------------- */
+  /* ---------------- 4. PLANO MENSAL (BASEADO NO SALÁRIO REAL) ---------------- */
   const TIPOS_PLANO = ['Gasto', 'Livre', 'Reserva', 'Obra', 'Reforma', 'Quitação'];
-  const FASES = [['v1', 'Hoje'], ['v2', 'Efetivado'], ['v3', 'No apê']];
+  const FASES = [['v1', 'Durante a obra'], ['v3', 'No apê']];
 
   const planoPadrao = () => {
+    const rendaReal = Number(st.renda) || 6000;
     const fixosAtual = Math.round(sum((data.fin_orcamento || []).filter((r) => grupoOrcamento(r) === 'Fixo' && !/moradia|casaviva|caixa/i.test(r.categoria || '')), (r) => r.valor)) || 827;
     const espAtual = Math.round(provisaoEsp()) || 104;
     return {
-      renda1: Number(st.renda) || 6000, renda2: Number(st.renda) || 6000, renda3: Number(st.renda) || 6000,
-      efetivacao: '2028-01-01', chaves: (st.imovel && st.imovel.entrega) || '2028-06-30', rendimento: 10,
+      renda1: rendaReal,
+      chaves: (st.imovel && st.imovel.entrega) || '2028-06-30',
+      rendimento: 10,
       metaReforma: Number(st.metaReforma) || 45000,
       extrasAteChaves: 0,
       linhas: [
-        { nome: 'Fixos em conta (psicóloga, Comgás, DAS, seguro, igreja)', tipo: 'Gasto', v1: fixosAtual, v2: fixosAtual, v3: fixosAtual },
-        { nome: 'Moradia (Casaviva e juros de obra / prestação Caixa)', tipo: 'Gasto', v1: 1894, v2: 1150, v3: 1354 },
-        { nome: 'Contas do apê (condomínio, IPTU, luz, internet)', tipo: 'Gasto', v1: 0, v2: 0, v3: 500 },
-        { nome: 'Cartão essencial (carro, mercado, farmácia, assinaturas, academia)', tipo: 'Gasto', v1: 1120, v2: 1120, v3: 1420 },
-        { nome: 'Gastos livres (restaurantes, lazer, jogos, compras)', tipo: 'Livre', v1: 650, v2: 750, v3: 800 },
-        { nome: 'Provisões anuais (Claude anual)', tipo: 'Gasto', v1: espAtual, v2: espAtual, v3: espAtual },
-        { nome: 'Reserva de emergência (piso)', tipo: 'Reserva', v1: 400, v2: 0, v3: 0 },
-        { nome: 'Provisão da intermediária (Obra)', tipo: 'Obra', v1: 395, v2: 0, v3: 0 },
-        { nome: 'Fundo da reforma', tipo: 'Reforma', v1: 610, v2: 2000, v3: 0 },
-        { nome: 'Amortização extra (quitação)', tipo: 'Quitação', v1: 0, v2: 0, v3: 900 }
+        { nome: 'Fixos em conta (psicóloga, Comgás, DAS, seguro, igreja)', tipo: 'Gasto', v1: fixosAtual, v3: fixosAtual },
+        { nome: 'Moradia (Casaviva + juros de obra / prestação Caixa)', tipo: 'Gasto', v1: 1844, v3: 1354 },
+        { nome: 'Contas do apê (condomínio, IPTU, luz, internet)', tipo: 'Gasto', v1: 0, v3: 500 },
+        { nome: 'Cartão essencial (gasolina, farmácia, assinaturas, academia)', tipo: 'Gasto', v1: 790, v3: 1090 },
+        { nome: 'Gastos livres (teto único: restaurantes, lazer, compras, jogos)', tipo: 'Livre', v1: 600, v3: 600 },
+        { nome: 'Provisões anuais (Claude anual)', tipo: 'Gasto', v1: espAtual, v3: espAtual },
+        { nome: 'Reserva de emergência (piso)', tipo: 'Reserva', v1: 420, v3: 0 },
+        { nome: 'Provisão da intermediária (Obra)', tipo: 'Obra', v1: 395, v3: 0 },
+        { nome: 'Fundo da reforma', tipo: 'Reforma', v1: 1020, v3: 0 },
+        { nome: 'Amortização extra (quitação)', tipo: 'Quitação', v1: 0, v3: 1525 }
       ]
     };
   };
@@ -1161,13 +1163,12 @@
   function calcPlano(P) {
     const i = Math.pow(1 + (Number(P.rendimento) || 0) / 100, 1 / 12) - 1;
     const soma = (tipo, fase) => sum(P.linhas.filter((l) => l.tipo === tipo), (l) => l[fase]);
-    const faseDe = (mes) => (mes < ymOf(P.efetivacao) ? 'v1' : mes < ymOf(P.chaves) ? 'v2' : 'v3');
     const o = alocacaoPatrimonio();
     const metaRes = o.metaRes;
     const inter = (data.imovel_parcelas || []).filter((p) => /interm/i.test((p.tipo || '') + ' ' + (p.descricao || '')) && !p.pago && p.data >= today());
 
     let reforma = o.Reforma;
-    let reservaPool = o.reservaBruto; // Privilège DI (cascata Reserva -> Obra)
+    let reservaPool = o.reservaBruto;
     let obraDed = o.obraDireta;
     let quit = 0;
 
@@ -1178,13 +1179,11 @@
 
     for (let k = 0; k < n; k++) {
       const mes = addMonths(inicio, k);
-      const f = faseDe(mes);
-      reservaPool = reservaPool * (1 + i) + soma('Reserva', f);
-      obraDed = obraDed * (1 + i) + soma('Obra', f);
-      reforma = reforma * (1 + i) + soma('Reforma', f);
-      quit = quit * (1 + i) + soma('Quitação', f);
+      reservaPool = reservaPool * (1 + i) + soma('Reserva', 'v1');
+      obraDed = obraDed * (1 + i) + soma('Obra', 'v1');
+      reforma = reforma * (1 + i) + soma('Reforma', 'v1');
+      quit = quit * (1 + i) + soma('Quitação', 'v1');
 
-      // Entradas extras (EXEC / Dungeon Co.) preenchem o que faltar da Reserva e depois vão para a Reforma
       if (extrasMes > 0) {
         const deficitRes = metaRes > 0 ? Math.max(0, metaRes - reservaPool) : 0;
         const vaiRes = Math.min(extrasMes, deficitRes);
@@ -1192,7 +1191,6 @@
         reforma += (extrasMes - vaiRes);
       }
 
-      // Pagamento de intermediária no mês dela: usa Obra dedicada + excedente acima do piso da Reserva
       const devInter = sum(inter.filter((p) => ymOf(p.data) === mes), (p) => p.valor);
       if (devInter > 0) {
         const usaDed = Math.min(Math.max(0, obraDed), devInter);
@@ -1202,7 +1200,7 @@
         const usaExc = Math.min(exc, rest);
         reservaPool -= usaExc;
         const falta = rest - usaExc;
-        if (falta > 0) obraDed -= falta; // registra déficit de provisão da obra
+        if (falta > 0) obraDed -= falta;
       }
     }
 
@@ -1252,29 +1250,31 @@
     const fixos = Math.round(sum((data.fin_orcamento || []).filter((r) => grupoOrcamento(r) === 'Fixo' && !/moradia|casaviva|caixa/i.test(r.categoria || '')), (r) => r.valor));
     const moradia = Math.round(sum((data.fin_orcamento || []).filter((r) => /moradia|casaviva|caixa/i.test(r.categoria || '')), (r) => r.valor));
     const ess = Math.round(sum((data.fin_orcamento || []).filter((r) => grupoOrcamento(r) === 'Cartão essencial'), (r) => r.valor));
+    const liv = Math.round(sum((data.fin_orcamento || []).filter((r) => grupoOrcamento(r) === 'Gasto livre'), (r) => r.valor));
     const esp = Math.round(provisaoEsp());
     P.linhas.forEach((l) => {
       const n = normStr(l.nome);
-      if (fixos > 0 && /^fixos/.test(n)) { l.v1 = fixos; l.v2 = fixos; l.v3 = fixos; }
+      if (fixos > 0 && /^fixos/.test(n)) { l.v1 = fixos; l.v3 = fixos; }
       else if (moradia > 0 && /^moradia/.test(n)) { l.v1 = moradia; }
-      else if (ess > 0 && /cartao essencial/.test(n)) { l.v1 = ess; l.v2 = ess; }
-      else if (esp > 0 && /esporad|provis.*anuai/.test(n)) { l.v1 = esp; l.v2 = esp; l.v3 = esp; }
+      else if (ess > 0 && /cartao essencial/.test(n)) { l.v1 = ess; }
+      else if (liv > 0 && /gastos livres/.test(n)) { l.v1 = liv; l.v3 = liv; }
+      else if (esp > 0 && /esporad|provis.*anuai/.test(n)) { l.v1 = esp; l.v3 = esp; }
     });
     if (st.renda) P.renda1 = Number(st.renda);
-    toast('Valores de Hoje sincronizados com o Orçamento atual.');
+    toast('Valores sincronizados com a renda e o Orçamento atual.');
   }
 
   function renderPlano() {
     plano = plano || JSON.parse(JSON.stringify(st.plano || planoPadrao()));
     if (plano.extrasAteChaves === undefined) plano.extrasAteChaves = 0;
+    if (!plano.renda1 && st.renda) plano.renda1 = Number(st.renda);
     const P = plano;
 
     const pctCells = [];
     const totCells = {}, sobraCells = {}, phaseEls = {};
     const fmtPct = (v, r) => (r ? (v / r * 100).toFixed(1).replace('.', ',') + '%' : '—');
-    const rendaDe = (f) => Number(P['renda' + f.slice(1)]) || 0;
+    const rendaReal = () => Number(P.renda1) || Number(st.renda) || 0;
 
-    // Elementos de resultado criados uma única vez (sem destruir/piscar Chart.js ao digitar!)
     const kReforma = kpi('Reforma nas chaves', '—', '');
     const kPrecisa = kpi('Para bater a meta', '—', '');
     const kReserva = kpi('Reserva nas chaves', '—', '');
@@ -1293,9 +1293,9 @@
     }
 
     function atualizar() {
-      pctCells.forEach(({ el, linha, f }) => { el.textContent = fmtPct(Number(linha[f]) || 0, rendaDe(f)); });
-      FASES.forEach(([f, label]) => {
-        const r = rendaDe(f);
+      const r = rendaReal();
+      pctCells.forEach(({ el, linha, f }) => { el.textContent = fmtPct(Number(linha[f]) || 0, r); });
+      FASES.forEach(([f]) => {
         const tot = sum(P.linhas, (l) => l[f]);
         const sobra = r - tot;
         totCells[f].textContent = brl(tot) + ' · ' + fmtPct(tot, r);
@@ -1307,7 +1307,6 @@
             ? 'Estoura em ' + brl(-sobra)
             : (sobra > 0 ? 'Sobra sem destino: ' + brl(sobra) : '100% alocado');
           phaseEls[f].sub.style.color = sobra < 0 ? 'var(--err)' : (sobra > 0 ? 'var(--ok)' : 'var(--muted)');
-          void label;
         }
       });
 
@@ -1324,7 +1323,7 @@
         R.metaRes && R.reserva >= R.metaRes ? 'ok' : 'warn');
       setKpi(kQuit, quitaEm, anosQ(R.comExtra.meses) + ' em vez de ' + anosQ(R.base.meses), 'ok');
 
-      pPrice1.textContent = 'Prestação Price inicial: ' + brl(R.pmtTotal) + ' (' + brl(R.pmtBase) + ' + ' + brl(R.encargos) + ' de taxas/seguros, sem TR). Extra mensal no apê: ' + brl(R.extra) + (R.quit > 0 ? '. Amortização à vista nas chaves: ' + brl(R.quit) : '') + '.';
+      pPrice1.textContent = 'Prestação Price inicial: ' + brl(R.pmtTotal) + ' (' + brl(R.pmtBase) + (R.encargos ? ' + ' + brl(R.encargos) + ' de taxas/seguros' : '') + ', sem TR). Extra mensal no apê: ' + brl(R.extra) + (R.quit > 0 ? '. Amortização à vista nas chaves: ' + brl(R.quit) : '') + '.';
       pPrice2.textContent = 'Juros totais: ' + brl(R.comExtra.juros) + ' contra ' + brl(R.base.juros) + ' sem extra — economia estimada de ' + brl(R.base.juros - R.comExtra.juros) + '.';
 
       const alertas = [];
@@ -1335,7 +1334,7 @@
         alertas.push(h('div', { class: 'banner err' }, 'Provisão da intermediária insuficiente: faltam ', h('b', {}, brl(-R.obra)), ' para cobrir a intermediária na data de vencimento.'));
       }
       if (R.meta > 0 && R.reforma < R.meta) {
-        alertas.push(h('div', { class: 'banner' }, 'Para chegar nas chaves com ', h('b', {}, brl(R.meta)), ', você precisaria de ', h('b', {}, brl(R.meta - R.reforma)), ' adicionais (via aumento de renda após efetivação, EXEC ou Dungeon Co.).'));
+        alertas.push(h('div', { class: 'banner' }, 'Com a renda real atual, faltam ', h('b', {}, brl(R.meta - R.reforma)), ' para bater a meta de reforma de ', h('b', {}, brl(R.meta)), ' até as chaves (a diferença pode vir de EXEC, Dungeon Co. ou cortes).'));
       }
       mount(pAlertas, alertas);
 
@@ -1369,7 +1368,7 @@
     const cel = (linha, key) => h('input', {
       type: 'number',
       step: 'any',
-      value: linha[key],
+      value: linha[key] ?? 0,
       style: 'text-align:right',
       oninput: (e) => { linha[key] = toNum(e.target.value); atualizar(); }
     });
@@ -1398,30 +1397,27 @@
       const main = h('div', { class: 'phase-main' });
       const sub = h('div', { class: 'phase-sub' });
       phaseEls[f] = { main, sub };
-      const desc = f === 'v1' ? 'Até ' + fmtDate(P.efetivacao) : f === 'v2' ? 'Até ' + fmtDate(P.chaves) : 'A partir das chaves';
+      const desc = f === 'v1' ? 'Até ' + fmtDate(P.chaves) : 'A partir das chaves';
       return h('div', { class: 'phase-pill' },
         h('div', { class: 'phase-name' }, label + ' · ' + desc),
         main, sub);
     }));
 
     mount(view,
-      section('Premissas do plano', [
+      section('Premissas (baseadas no salário real)', [
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { sincronizarPlanoComOrcamento(P); renderPlano(); } }, 'Puxar do Orçamento'),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { plano = JSON.parse(JSON.stringify(planoPadrao())); renderPlano(); } }, 'Restaurar sugestão'),
         h('button', { class: 'btn sm', type: 'button', onclick: async (e) => busy(e.target, async () => { st = await D.settings.set('personal', { plano: P }); toast('Plano salvo.'); }) }, 'Salvar plano')],
         h('div', { class: 'plano-premissas' },
-          campo('Renda hoje (MEI)', 'renda1'),
-          campo('Data de efetivação', 'efetivacao', 'date'),
-          campo('Renda efetivado', 'renda2'),
-          campo('Renda morando no apê', 'renda3'),
+          campo('Renda mensal real (R$)', 'renda1'),
           campo('Entrega das chaves', 'chaves', 'date'),
           campo('Rendimento líquido (% a.a.)', 'rendimento'),
           campo('Meta da reforma (R$)', 'metaReforma'),
-          campo('Extras até chaves (EXEC/Dungeon)', 'extrasAteChaves', 'number', 'Preenche eventual déficit da reserva e soma na reforma.')),
-        h('p', { class: 'muted small', style: 'margin-bottom:0' }, 'Saldos iniciais vêm da Visão geral respeitando a cascata Reserva → Obra.')),
+          campo('Extras até chaves (EXEC/Dungeon)', 'extrasAteChaves', 'number', 'Opcional: completa eventual déficit da reserva e soma na reforma.')),
+        h('p', { class: 'muted small', style: 'margin-bottom:0' }, 'Sem projeção de salário futuro — tudo é calculado sobre a renda real atual e saldos da Visão geral (cascata Reserva → Obra).')),
       h('div', { class: 'grid g4' }, kReforma, kPrecisa, kReserva, kQuit),
-      section('Distribuição mensal por fase', [
-        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { P.linhas.push({ nome: 'Novo item', tipo: 'Gasto', v1: 0, v2: 0, v3: 0 }); renderPlano(); } }, '+ Adicionar item')],
+      section('Distribuição mensal', [
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { P.linhas.push({ nome: 'Novo item', tipo: 'Gasto', v1: 0, v3: 0 }); renderPlano(); } }, '+ Adicionar item')],
         phaseBar,
         h('div', { class: 'table-wrap' },
           h('table', { class: 'plano-table' },

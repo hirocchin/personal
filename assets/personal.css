@@ -489,19 +489,51 @@ tbody tr:hover td {
 /* ---------- Plano mensal ---------- */
 .plano-premissas {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
 }
 .plano-table th, .plano-table td { padding: 7px 8px; }
 .plano-table .col-item { min-width: 240px; }
 .plano-table .col-tipo { min-width: 124px; }
-.plano-table .col-num { min-width: 96px; }
+.plano-table .col-num { min-width: 100px; }
 .plano-table input, .plano-table select { padding: 6px 8px; font-size: 13px; }
 .plano-phase-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin-bottom: 14px;
+}
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.preset-row .muted { margin-right: 4px; }
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.kv-box {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+.kv-box .k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.kv-box .v {
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
 }
 .phase-pill {
   background: var(--panel-2);
