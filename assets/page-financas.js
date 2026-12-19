@@ -518,8 +518,8 @@
           h('span', { class: 'meta-vals' }, h('b', {}, brl(o.total)), ' de ' + brl(patrimonioFire))),
         progress(coberturaTsr, coberturaTsr >= 1 ? 'ok' : '')) : null,
       h('p', { class: 'muted small', style: 'margin:10px 0 0' },
-        h('b', {}, 'Runway'), ': quantos meses seu dinheiro atual paga suas contas se sua renda zerar hoje. ',
-        h('b', {}, 'Taxa Segura de Retirada (TSR)'), ': quanto você pode sacar por mês do patrimônio investido (padrão 4% a.a.) sem o dinheiro acabar no longo prazo.'));
+        h('b', {}, 'Runway'), ': quantos meses seu dinheiro atual paga seu custo de vida se a renda zerar hoje (para dinheiro de curto prazo em DI/CDB, esta é a métrica principal). ',
+        h('b', {}, 'Taxa Segura de Retirada (TSR)'), ': percentual ', h('b', {}, 'real (acima da inflação)'), ' sacável por ano no longo prazo (ex.: CDB/DI rende ~10% líquido, mas ~4,5–5% é inflação — por isso usa-se 3,5%–4% a.a. real para não perder poder de compra).'));
 
     mount(view,
       h('div', { class: 'grid g4' },
