@@ -152,7 +152,9 @@
             ? 'valorização ' + brl(valorMercado - contrato) + ' · resultado vs contrato ' + (resultadoMercado >= 0 ? '+' : '') + brl(resultadoMercado)
             : 'valor de mercado (' + brl(valorMercado) + ') menos saldo devedor',
           resultadoMercado >= 0 ? 'ok' : '')),
-      section('Progressão do pagamento e da obra', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar dados do imóvel')],
+      section('Progressão do pagamento e da obra', [
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar dados'),
+        h('button', { class: 'btn sm', type: 'button', onclick: importarExtratoPDF }, 'Importar Extrato PDF')],
         h('div', { class: 'meta-list' },
           metaRow('Construtora (entrada + mensais + intermediárias)', pagoConst, totalConst,
             constPend.length
@@ -313,7 +315,8 @@
       section('Cronograma de parcelas', [
         h('button', { class: 'btn ghost sm', type: 'button', onclick: reajustarINCC }, 'Reajustar pendentes (INCC)'),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: gerarSerie }, 'Gerar série'),
-        h('button', { class: 'btn sm', type: 'button', onclick: () => editParc() }, '+ Nova parcela')],
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editParc() }, '+ Nova parcela'),
+        h('button', { class: 'btn sm', type: 'button', onclick: importarExtratoPDF }, 'Importar Extrato PDF')],
         filterBar,
         tbodyWrap));
 
@@ -443,6 +446,200 @@
         { name: 'obs', label: 'Observações', type: 'textarea', value: row.obs, full: true }],
       onSubmit: async (v) => { upsert('imovel_reforma', await S.ref.save(Object.assign({}, row, v))); toast('Etapa salva.'); render(); },
       onDelete: row.id ? async () => { await S.ref.remove(row.id); drop('imovel_reforma', row.id); toast('Etapa excluída.'); render(); } : null
+    });
+  }
+
+  /* ---------------- IMPORTADOR DE EXTRATO PDF (CASAVIVA / EXTO) ---------------- */
+  function brDateToISO(s) {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || '').trim());
+    return m ? (m[3] + '-' + m[2] + '-' + m[1]) : '';
+  }
+
+  async function extractPdfLines(file) {
+    if (!window.pdfjsLib) throw new Error('Leitor de PDF não carregou. Recarregue a página.');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/personal/assets/pdf.worker.min.js';
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const allLines = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const rows = [];
+      tc.items.forEach((it) => {
+        const text = String(it.str || '').trim();
+        if (!text) return;
+        const x = it.transform[4], y = it.transform[5];
+        let row = rows.find((r) => Math.abs(r.y - y) <= 3);
+        if (!row) { row = { y, items: [] }; rows.push(row); }
+        row.items.push({ x, text });
+      });
+      rows.sort((a, b) => b.y - a.y);
+      rows.forEach((r) => {
+        r.items.sort((a, b) => a.x - b.x);
+        allLines.push(r.items.map((i) => i.text).join(' '));
+      });
+    }
+    return allLines;
+  }
+
+  function parseExtratoCasaviva(lines) {
+    const fullText = lines.join('\n');
+    const grabNum = (re) => {
+      const m = re.exec(fullText);
+      return m ? D.toNum(m[1]) : null;
+    };
+    const grabDate = (re) => {
+      const m = re.exec(fullText);
+      return m ? brDateToISO(m[1]) : '';
+    };
+
+    const meta = {
+      valorContrato: grabNum(/Valor\s+(?:Original\s+)?do\s+Contrato:\s*([\d.]+,\d{2})/i),
+      area: grabNum(/[ÁA]rea:\s*([\d.]+,\d{2})/i),
+      assinatura: grabDate(/Data\s+Assinatura:\s*(\d{2}\/\d{2}\/\d{4})/i),
+      dataBase: grabDate(/Data\s+Base:\s*(\d{2}\/\d{2}\/\d{4})/i),
+      totalPago: grabNum(/Total\s+Pago:\s*([\d.]+,\d{2})/i),
+      totalAPagar: grabNum(/Total\s+a\s+Pagar:\s*([\d.]+,\d{2})/i),
+      liberadoCaixa: grabNum(/Total\s+Pago\s+Financiamento:\s*([\d.]+,\d{2})/i),
+      aLiberarCaixa: grabNum(/Total\s+a\s+Pagar\s+Financiamento:\s*([\d.]+,\d{2})/i)
+    };
+    if (meta.liberadoCaixa !== null && meta.aLiberarCaixa !== null) {
+      meta.financiadoCaixa = Math.round((meta.liberadoCaixa + meta.aLiberarCaixa) * 100) / 100;
+    }
+
+    const parcelas = [];
+    const rowRe = /(\d{3}\/\d{3})-([SMIC])\s+(\d{4,})\s+(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{2}\/\d{2}\/\d{4}))?\s+(.+)$/;
+    lines.forEach((line) => {
+      const m = rowRe.exec(line);
+      if (!m) return;
+      const [, seq, cod, parcId, vencBr, pagBr, tail] = m;
+      if (cod === 'C') return; // repasses do financiamento Caixa à construtora (já entram em liberadoCaixa)
+      const nums = tail.match(/\d{1,3}(?:\.\d{3})*,\d{2}/g) || [];
+      if (nums.length < 3) return;
+      const valPago = D.toNum(nums[nums.length - 1]);
+      const valPresente = D.toNum(nums[nums.length - 2]);
+      const valCorrigido = D.toNum(nums[nums.length - 3]);
+      const pago = Boolean(pagBr) || valPago > 0;
+      const valor = Math.round((pago ? (valPago > 0 ? valPago : valCorrigido) : (valCorrigido > 0 ? valCorrigido : valPresente)) * 100) / 100;
+      const dataIso = brDateToISO(vencBr);
+      const pagIso = pagBr ? brDateToISO(pagBr) : '';
+      const [kNum, nNum] = seq.split('/').map((x) => parseInt(x, 10));
+      const tipo = cod === 'I' ? 'Construtora (intermediária)' : 'Construtora';
+      const descricao = cod === 'S'
+        ? (nNum === 1 ? 'Sinal' : 'Entrada ' + kNum + '/' + nNum)
+        : cod === 'I'
+          ? 'Intermediária ' + dataIso.slice(0, 4)
+          : 'Mensal ' + kNum + '/' + nNum;
+      parcelas.push({ parcelaId: parcId, seq: seq + '-' + cod, data: dataIso, dataPagamento: pagIso, tipo, descricao, valor, pago });
+    });
+
+    return { meta, parcelas };
+  }
+
+  async function importarExtratoPDF() {
+    let parsed = null;
+    await form({
+      title: 'Importar Extrato de Cliente (PDF Casaviva / Exto)',
+      submitLabel: 'Ler PDF',
+      fields: [
+        {
+          name: 'arquivo',
+          label: 'PDF do Extrato de Cliente',
+          type: 'file',
+          accept: '.pdf',
+          required: true,
+          full: true,
+          hint: 'Lido 100% no seu navegador (nada é enviado para fora). Atualiza parcelas pagas, valores corrigidos pelo INCC e o total liberado pela Caixa.'
+        }
+      ],
+      onSubmit: async (v) => {
+        try {
+          if (!v.arquivo) throw new Error('Escolha o PDF do extrato.');
+          const lines = await extractPdfLines(v.arquivo);
+          const res = parseExtratoCasaviva(lines);
+          if (!res.parcelas.length) throw new Error('Não encontrei linhas de parcelas no formato do Extrato de Cliente Casaviva.');
+          parsed = res;
+        } catch (err) {
+          toast(err.message || 'Erro ao ler o PDF.', 'err');
+          return false;
+        }
+      }
+    });
+    if (!parsed) return;
+
+    // Matching inteligente contra imovel_parcelas existentes (sem duplicar e preservando Caixa obra)
+    const existentes = (data.imovel_parcelas || []).slice();
+    const usedIds = new Set();
+    const toSave = [];
+    let atualizadas = 0, novas = 0, semMudanca = 0;
+
+    parsed.parcelas.forEach((it) => {
+      let match = existentes.find((e) => !usedIds.has(e.id) && e.parcelaId && String(e.parcelaId) === String(it.parcelaId));
+      if (!match) {
+        const itInterm = isIntermediaria(it);
+        match = existentes.find((e) => !usedIds.has(e.id) && isConstrutora(e) && isIntermediaria(e) === itInterm && String(e.data) === String(it.data));
+      }
+      if (match) {
+        usedIds.add(match.id);
+        const mudouValor = Math.abs((Number(match.valor) || 0) - it.valor) > 0.005;
+        const mudouPago = Boolean(match.pago) !== Boolean(it.pago);
+        const faltaMeta = !match.parcelaId || (it.dataPagamento && !match.dataPagamento);
+        const descLimpa = /corrige pelo INCC/i.test(match.descricao || '')
+          ? (it.pago ? it.descricao : it.descricao + ' (INCC)')
+          : match.descricao;
+        if (mudouValor || mudouPago || faltaMeta || descLimpa !== match.descricao) {
+          toSave.push(Object.assign({}, match, {
+            descricao: descLimpa,
+            valor: it.valor,
+            pago: it.pago,
+            parcelaId: it.parcelaId,
+            dataPagamento: it.dataPagamento || match.dataPagamento || ''
+          }));
+          atualizadas++;
+        } else {
+          semMudanca++;
+        }
+      } else {
+        toSave.push({
+          data: it.data,
+          tipo: it.tipo,
+          descricao: it.descricao,
+          valor: it.valor,
+          pago: it.pago,
+          parcelaId: it.parcelaId,
+          dataPagamento: it.dataPagamento
+        });
+        novas++;
+      }
+    });
+
+    const m = parsed.meta;
+    const resumo = [
+      (m.dataBase ? 'Data base ' + fmtDate(m.dataBase) + ' · ' : '') + parsed.parcelas.length + ' parcelas lidas.',
+      atualizadas + ' para atualizar, ' + novas + ' novas, ' + semMudanca + ' já iguais.',
+      m.totalPago !== null ? 'Construtora: Pago ' + brl(m.totalPago) + ' · A pagar ' + brl(m.totalAPagar || 0) + '.' : '',
+      m.liberadoCaixa !== null ? 'Repasse Caixa: ' + brl(m.liberadoCaixa) + (m.financiadoCaixa ? ' de ' + brl(m.financiadoCaixa) + ' (' + pct(m.liberadoCaixa / m.financiadoCaixa, 1) + ')' : '') + '.' : ''
+    ].filter(Boolean).join(' ');
+
+    await form({
+      title: 'Confirmar importação do extrato',
+      submitLabel: 'Aplicar atualizações',
+      fields: [{ name: 'info', label: 'Resumo encontrado no PDF', type: 'textarea', rows: 4, value: resumo, full: true }],
+      onSubmit: async () => {
+        if (toSave.length) {
+          (await S.parc.saveMany(toSave)).forEach((r) => upsert('imovel_parcelas', r));
+        }
+        const patchIm = Object.assign({}, im());
+        if (m.valorContrato) patchIm.valorContrato = m.valorContrato;
+        if (m.area) patchIm.area = m.area;
+        if (m.assinatura) patchIm.assinatura = m.assinatura;
+        if (m.liberadoCaixa !== null) patchIm.liberadoCaixa = m.liberadoCaixa;
+        if (m.financiadoCaixa) patchIm.financiadoCaixa = m.financiadoCaixa;
+        if (m.dataBase) patchIm.extratoDataBase = m.dataBase;
+        st = await D.settings.set('personal', { imovel: patchIm });
+        toast('Extrato aplicado: ' + atualizadas + ' atualizadas, ' + novas + ' novas.');
+        render();
+      }
     });
   }
 

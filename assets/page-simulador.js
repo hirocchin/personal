@@ -1,7 +1,7 @@
-/* Pessoal • Simulador Price (Price × SAC, custo total com construtora, lucro na revenda e drawer ⚙) */
+/* Pessoal • Simulador Price (Price × SAC, custo total com construtora, projeção pós-prazo do contrato e drawer ⚙) */
 (function () {
   const D = Dash;
-  const { h, brl, pct, kpi, table, section, chart, chartBox, sum, today, ym, monthLabel, addMonths, toast } = D;
+  const { h, brl, pct, kpi, table, section, chart, chartBox, sum, today, ym, monthLabel, addMonths, fmtDate, toast } = D;
 
   const DEF = {
     saldo: 0,
@@ -16,8 +16,8 @@
     aporteValor: 0,
     aporteMes: 12,
     cdiLiquidoAA: 10,
-    valorizacaoAA: 5,
-    anosVenda: 10,
+    valorizacaoAA: 5, // Base real FipeZAP SP 2024–2026 (~4,8% a.a.)
+    anosVenda: 10,    // Prazo mínimo de venda livre no contrato (10 anos pós-chaves / HIS-2)
     corretagemPct: 6,
     reformaSim: null, // null = usa soma atual de imovel_reforma
     estrategia: 'prazo',
@@ -37,10 +37,10 @@
     el.replaceChildren(...items.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false));
   }
 
-  function monthsUntil(isoDate) {
-    if (!isoDate) return 0;
-    const [y1, m1] = ym(today()).split('-').map(Number);
-    const [y2, m2] = ym(isoDate).split('-').map(Number);
+  function monthsBetweenDates(isoA, isoB) {
+    if (!isoA || !isoB) return 0;
+    const [y1, m1] = ym(isoA).split('-').map(Number);
+    const [y2, m2] = ym(isoB).split('-').map(Number);
     return Math.max(0, (y2 - y1) * 12 + (m2 - m1));
   }
 
@@ -58,7 +58,7 @@
     const constPendBase = sum(P.filter((p) => !p.pago && isConstrutora(p)), (p) => p.valor);
     const constPendINCC = sum(P.filter((p) => !p.pago && isConstrutora(p)), (p) => {
       const base = Number(p.valor) || 0;
-      return inccPct > 0 ? base * Math.pow(1 + inccPct / 100, monthsUntil(p.data)) : base;
+      return inccPct > 0 ? base * Math.pow(1 + inccPct / 100, monthsBetweenDates(today(), p.data)) : base;
     });
     const caixaObraPago = sum(P.filter((p) => p.pago && isCaixaObra(p)), (p) => p.valor);
     const caixaObraPend = sum(P.filter((p) => !p.pago && isCaixaObra(p)), (p) => p.valor);
@@ -66,8 +66,12 @@
     const reformaUsada = sim.reformaSim !== null && sim.reformaSim !== '' && sim.reformaSim !== undefined
       ? Math.max(0, Number(sim.reformaSim) || 0)
       : reformaDb;
-    const valorBaseImovel = Number(im.valorMercado) || Number(im.valorContrato) || 0;
-    const anoChaves = Number(String(im.entrega || sim.inicio || today()).slice(0, 4)) || new Date().getFullYear();
+    const valorCompra = Number(im.valorContrato) || 0;
+    const valorMercadoAtual = Number(im.valorMercado) || valorCompra;
+    const area = Number(im.area) || 0;
+    const primeiraData = P.map((p) => p.data).filter(Boolean).sort()[0] || '';
+    const dataAssinatura = im.assinatura || primeiraData || today();
+    const dataChaves = im.entrega || (sim.inicio ? sim.inicio + '-01' : today());
 
     return {
       constPago,
@@ -75,13 +79,14 @@
       constPendINCC,
       constTotal: constPago + constPendINCC,
       caixaObraTotal: caixaObraPago + caixaObraPend,
-      caixaObraPago,
-      caixaObraPend,
       reformaDb,
       reformaUsada,
       inccPct,
-      valorBaseImovel,
-      anoChaves,
+      valorCompra,
+      valorMercadoAtual,
+      area,
+      dataAssinatura,
+      dataChaves,
       nPendConst: P.filter((p) => !p.pago && isConstrutora(p)).length
     };
   }
@@ -92,7 +97,7 @@
       h('div', { class: 'page-head' },
         h('div', {},
           h('h1', {}, 'Simulador Price'),
-          h('p', { class: 'muted' }, 'Custo total do imóvel (construtora + financiamento + reforma), comparativo com SAC e projeção de lucro.'))),
+          h('p', { class: 'muted' }, 'Custo total com construtora, comparativo contra SAC e projeção real de valorização pós-prazo do contrato.'))),
       view);
     mount(view, h('p', { class: 'muted' }, 'Carregando…'));
 
@@ -223,7 +228,7 @@
             drawerField('extra', 'Extra mensal (R$)', 'Valor adicional pago todo mês direto no saldo devedor, além da parcela normal.'),
             drawerField('extraInicio', 'Começa na parcela #', 'Número do mês do financiamento em que você começa o extra mensal (1 = desde o primeiro mês após as chaves).'),
             drawerField('aporteRecorrente', 'Aporte periódico (R$)', 'Valor extra recorrente (ex.: 13º salário anual ou FGTS a cada 2 anos), somado ao extra mensal no mês em que cair.'),
-            drawerField('aporteCadaMeses', 'A cada (meses)', 'Intervalo do aporte periódico: 12 para anual (13º/bônus) ou 24 para FGTS.'),
+            drawerField('aporteCadaMeses', 'A cada (meses)', 'Intervalo do aporte periódico: 12 para anual (13º/bônus) ou 24 para usar o FGTS.'),
             drawerField('aporteValor', 'Aporte único (R$)', 'Um pagamento avulso único (ex.: sobra da reforma, bônus ou venda de um bem).'),
             drawerField('aporteMes', 'Parcela do aporte único', 'Número do mês em que esse pagamento único será feito.'),
             drawerField('cdiLiquidoAA', 'CDI líquido ref. (% a.a.)', 'Rendimento líquido estimado das suas aplicações (CDB/DI) para avaliar se vale amortizar todo mês ou acumular e amortizar 1–2×/ano.'),
@@ -238,12 +243,12 @@
             }))),
         h('div', { class: 'drawer-group' },
           h('div', { class: 'drawer-group-head' },
-            h('h3', {}, 'Análise de lucro e venda futura')),
+            h('h3', {}, 'Valorização real e venda pós-contrato')),
           h('div', { class: 'drawer-grid' },
-            drawerField('valorizacaoAA', 'Valorização (% a.a.)', 'Taxa anual estimada de valorização do imóvel a partir das chaves (histórico conservador em SP costuma girar em 4% a 6% a.a.).'),
-            drawerField('anosVenda', 'Vender após (anos)', 'Quantos anos após a entrega das chaves simular a venda. Use 10 anos (2038) para o fim da restrição HIS-2.'),
-            drawerField('corretagemPct', 'Corretagem venda (%)', 'Percentual descontado do valor bruto de venda para imobiliária/corretagem (padrão de mercado: 6%).'),
-            drawerField('reformaSim', 'Reforma no custo (R$)', 'Valor de reforma somado ao custo total all-in. Deixe vazio para puxar automaticamente o total da aba Imóvel › Reforma (' + brl(obra.reformaDb) + ').', {
+            drawerField('valorizacaoAA', 'Valorização base (% a.a.)', 'Taxa anual nominal aplicada desde a compra na planta. Referência real FipeZAP SP (2024–2026): ~4,8% a.a. (6,56% em 2024, 4,56% em 2025, 3,30% em 2026).'),
+            drawerField('anosVenda', 'Prazo mínimo venda (anos)', 'Anos após a entrega das chaves para venda livre (ex.: 10 anos após o Habite-se no contrato HIS-2).'),
+            drawerField('corretagemPct', 'Corretagem venda (%)', 'Percentual descontado do preço de venda para imobiliária/corretagem (padrão de mercado: 6%).'),
+            drawerField('reformaSim', 'Reforma no custo (R$)', 'Valor de reforma considerado na conta. Deixe vazio para puxar automaticamente o total da aba Imóvel › Reforma (' + brl(obra.reformaDb) + ').', {
               allowEmpty: true,
               value: sim.reformaSim === null ? '' : sim.reformaSim,
               placeholder: String(Math.round(obra.reformaDb))
@@ -315,6 +320,15 @@
     };
   }
 
+  /** Calcula exatamente quanto saiu do bolso e qual o saldo devedor na data da venda (mês M pós-chaves) */
+  function situacaoNaVenda(sched, mesVenda) {
+    if (!sched.rows.length) return { pagoAteVenda: 0, saldoNaVenda: Number(sim.saldo) || 0 };
+    const corte = sched.rows.slice(0, mesVenda);
+    const pagoAteVenda = sum(corte, (r) => r.parcela + r.extra);
+    const saldoNaVenda = sched.meses <= mesVenda ? 0 : corte[corte.length - 1].saldo;
+    return { pagoAteVenda, saldoNaVenda };
+  }
+
   function agruparPorAno(rows) {
     const out = [];
     for (let i = 0; i < rows.length; i += 12) {
@@ -347,24 +361,37 @@
     const taxaAA = Number(sim.taxaAA) || 0;
     const cdiAA = Number(sim.cdiLiquidoAA) || 0;
 
-    // Custo total all-in (Construtora pago + futuro + obra Caixa + financiamento + reforma)
+    // Custos integrados da aba Imóvel
     const obra = custosObraAtual();
     const totalImovelFin = obra.constTotal + obra.caixaObraTotal + sel.pago;
-    const totalAllIn = totalImovelFin + obra.reformaUsada;
-    const totalSacSemExtra = obra.constTotal + obra.caixaObraTotal + cases.sac.pago + obra.reformaUsada;
-    const diffVsSac = totalSacSemExtra - totalAllIn; // > 0 significa que está saindo MAIS BARATO que a SAC!
+    const totalAllInFim = totalImovelFin + obra.reformaUsada;
+    const diffVsSac = cases.sac.pago - sel.pago; // > 0 = mais barato que a SAC!
     const bateSAC = diffVsSac > 0;
 
-    // Projeção de revenda futura e break-even
-    const anosVenda = Math.max(1, Number(sim.anosVenda) || 10);
-    const valAA = Number(sim.valorizacaoAA) || 0;
+    // Venda livre pós-prazo do contrato (10 anos pós-chaves = HIS-2 → valorização desde a assinatura!)
+    const anosPosChaves = Math.max(1, Number(sim.anosVenda) || 10);
+    const mesVenda = Math.round(anosPosChaves * 12);
+    const dataVendaYm = addMonths(ym(obra.dataChaves), mesVenda);
+    const mesesDesdeCompra = monthsBetweenDates(obra.dataAssinatura, dataVendaYm + '-01');
+    const anosDesdeCompra = mesesDesdeCompra / 12;
     const corrPct = Math.max(0, Math.min(50, Number(sim.corretagemPct) || 6));
-    const anoVenda = obra.anoChaves + anosVenda;
-    const valorVendaBruto = obra.valorBaseImovel * Math.pow(1 + valAA / 100, anosVenda);
-    const valorVendaLiquido = valorVendaBruto * (1 - corrPct / 100);
-    const breakEvenBruto = (1 - corrPct / 100) > 0 ? totalAllIn / (1 - corrPct / 100) : totalAllIn;
-    const lucroVenda = valorVendaLiquido - totalAllIn;
-    const roiVenda = totalAllIn > 0 ? lucroVenda / totalAllIn : 0;
+    const taxaBase = Number(sim.valorizacaoAA) || 5;
+
+    const naVenda = situacaoNaVenda(sel, mesVenda);
+    const bolsoAteVenda = obra.constTotal + obra.caixaObraTotal + naVenda.pagoAteVenda + obra.reformaUsada;
+
+    const cenariosVenda = [
+      { nome: 'Conservador (ritmo recente)', taxa: 3.5 },
+      { nome: 'Base real FipeZAP SP', taxa: taxaBase },
+      { nome: 'Otimista (eixo metrô / alta demanda)', taxa: 6.5 }
+    ].map((c) => {
+      const valEstimado = obra.valorCompra * Math.pow(1 + c.taxa / 100, anosDesdeCompra);
+      const liquidoConta = valEstimado * (1 - corrPct / 100) - naVenda.saldoNaVenda;
+      const lucro = liquidoConta - bolsoAteVenda;
+      const roi = bolsoAteVenda > 0 ? lucro / bolsoAteVenda : 0;
+      return Object.assign({}, c, { valEstimado, liquidoConta, lucro, roi, m2: obra.area > 0 ? valEstimado / obra.area : 0 });
+    });
+    const baseCenario = cenariosVenda[1];
 
     const anosStr = (m) => (m / 12).toFixed(1).replace('.', ',') + ' anos';
     const boxSaldo = chartBox(270);
@@ -399,55 +426,69 @@
         : null);
 
     const vereditoCard = section(
-      'Custo total do imóvel e veredito de lucro',
+      'Custo total e projeção de valorização (' + monthLabel(dataVendaYm) + ' · fim do prazo HIS-2)',
       [
         h('span', { class: 'tag ' + (bateSAC ? 'ok' : 'err') },
           bateSAC ? '✓ ' + brl(diffVsSac) + ' mais barato que a SAC' : '⚠ ' + brl(-diffVsSac) + ' acima da SAC'),
-        obra.valorBaseImovel > 0
-          ? h('span', { class: 'tag ' + (lucroVenda >= 0 ? 'ok' : 'warn') },
-            lucroVenda >= 0 ? '✓ Revenda em ' + anoVenda + ': +' + brl(lucroVenda) : '⚠ Abaixo do break-even em ' + anoVenda)
+        obra.valorCompra > 0
+          ? h('span', { class: 'tag ' + (baseCenario.lucro >= 0 ? 'ok' : 'warn') },
+            baseCenario.lucro >= 0
+              ? '✓ Lucro base (' + taxaBase + '% a.a.): +' + brl(baseCenario.lucro)
+              : '⚠ Resultado base (' + taxaBase + '% a.a.): ' + brl(baseCenario.lucro))
           : null
       ],
       h('div', { class: 'kv-grid', style: 'margin-bottom:14px' },
         h('div', { class: 'kv-box' },
-          h('div', { class: 'k' }, 'Total pago (Construtora + Price)'),
+          h('div', { class: 'k' }, 'Total pago (Construtora + Financiamento)'),
           h('div', { class: 'v' }, brl(totalImovelFin)),
           h('div', { class: 'sub-cell' }, 'Construtora ' + brl(obra.constTotal) + ' + Caixa ' + brl(sel.pago + obra.caixaObraTotal))),
         h('div', { class: 'kv-box' },
-          h('div', { class: 'k' }, 'Custo total com reforma'),
-          h('div', { class: 'v' }, brl(totalAllIn)),
-          h('div', { class: 'sub-cell' }, 'Inclui reforma de ' + brl(obra.reformaUsada) + ' (ajustável em ⚙)')),
-        h('div', { class: 'kv-box' },
-          h('div', { class: 'k' }, 'Venda mínima p/ empatar'),
-          h('div', { class: 'v' }, brl(breakEvenBruto)),
-          h('div', { class: 'sub-cell' }, 'Já descontando ' + corrPct + '% de corretagem na venda')),
-        h('div', { class: 'kv-box' },
-          h('div', { class: 'k' }, 'Lucro líquido na venda (' + anoVenda + ')'),
-          h('div', { class: 'v', style: 'color:' + (lucroVenda >= 0 ? 'var(--ok)' : 'var(--warn)') },
-            obra.valorBaseImovel > 0 ? (lucroVenda >= 0 ? '+' : '') + brl(lucroVenda) + ' (' + pct(roiVenda, 1) + ')' : '—'),
+          h('div', { class: 'k' }, 'Total que sai do bolso até ' + monthLabel(dataVendaYm)),
+          h('div', { class: 'v' }, brl(bolsoAteVenda)),
           h('div', { class: 'sub-cell' },
-            obra.valorBaseImovel > 0
-              ? 'Imóvel a ' + valAA + '% a.a. = ' + brl(valorVendaBruto) + ' (líq. ' + brl(valorVendaLiquido) + ')'
-              : 'Defina valor de contrato na aba Imóvel'))),
+            'Inclui reforma (' + brl(obra.reformaUsada) + ')' +
+            (naVenda.saldoNaVenda > 0 ? ' · saldo devedor lá: ' + brl(naVenda.saldoNaVenda) : ' · imóvel já quitado!'))),
+        h('div', { class: 'kv-box' },
+          h('div', { class: 'k' }, 'Valor estimado em ' + monthLabel(dataVendaYm) + ' (Base SP)'),
+          h('div', { class: 'v' }, obra.valorCompra > 0 ? brl(baseCenario.valEstimado) : '—'),
+          h('div', { class: 'sub-cell' },
+            obra.valorCompra > 0
+              ? anosDesdeCompra.toFixed(1).replace('.', ',') + ' anos a ' + taxaBase + '% a.a. desde ' + fmtDate(obra.dataAssinatura) + (baseCenario.m2 ? ' · ' + brl(baseCenario.m2) + '/m²' : '')
+              : 'Defina valor de contrato na aba Imóvel')),
+        h('div', { class: 'kv-box' },
+          h('div', { class: 'k' }, 'Lucro líquido na venda (Base SP)'),
+          h('div', { class: 'v', style: 'color:' + (baseCenario.lucro >= 0 ? 'var(--ok)' : 'var(--warn)') },
+            obra.valorCompra > 0 ? (baseCenario.lucro >= 0 ? '+' : '') + brl(baseCenario.lucro) + ' (' + pct(baseCenario.roi, 1) + ')' : '—'),
+          h('div', { class: 'sub-cell' },
+            'Cai na conta: ' + brl(baseCenario.liquidoConta) + ' (já descontando ' + corrPct + '% corretagem' + (naVenda.saldoNaVenda > 0 ? ' e quitação' : '') + ')'))),
+      obra.valorCompra > 0 ? table([
+        { key: 'nome', label: 'Cenário de valorização (ref. FipeZAP SP)' },
+        { key: 'taxa', label: 'Taxa a.a.', align: 'right', fmt: (v) => v.toFixed(1).replace('.', ',') + '%' },
+        { key: 'valEstimado', label: 'Imóvel em ' + monthLabel(dataVendaYm), align: 'right', fmt: brl },
+        { key: 'm2', label: 'R$/m²', align: 'right', render: (r) => (r.m2 ? brl(r.m2) : '—') },
+        { key: 'liquidoConta', label: 'Líquido na mão', align: 'right', fmt: brl },
+        { key: 'lucro', label: 'Lucro líquido real', align: 'right', render: (r) => h('span', { class: 'tag ' + (r.lucro >= 0 ? 'ok' : 'warn') }, (r.lucro >= 0 ? '+' : '') + brl(r.lucro) + ' (' + pct(r.roi, 1) + ')') }
+      ], cenariosVenda) : null,
+      h('div', { class: 'split-heading' }, h('h3', {}, 'Composição do custo total (atualiza com a aba Imóvel)')),
       table([
-        { key: 'parte', label: 'Componente do custo total (atualiza com a aba Imóvel)' },
+        { key: 'parte', label: 'Componente' },
         { key: 'nota', label: 'Origem', render: (r) => h('span', { class: 'muted small' }, r.nota) },
         { key: 'val', label: 'Valor', align: 'right', fmt: brl },
-        { key: 'p', label: '% do total', align: 'right', render: (r) => (totalAllIn > 0 ? pct(r.val / totalAllIn, 1) : '—') }
+        { key: 'p', label: '% All-In', align: 'right', render: (r) => (totalAllInFim > 0 ? pct(r.val / totalAllInFim, 1) : '—') }
       ], [
         { parte: 'Construtora — já pago', nota: 'Parcelas marcadas como pagas na aba Imóvel', val: obra.constPago },
-        { parte: 'Construtora — parcelas futuras', nota: obra.nPendConst + ' pendentes' + (obra.inccPct > 0 ? ' projetadas com ' + obra.inccPct + '% INCC/mês (base ' + brl(obra.constPendBase) + ')' : ''), val: obra.constPendINCC },
+        { parte: 'Construtora — parcelas futuras', nota: obra.nPendConst + ' pendentes' + (obra.inccPct > 0 ? ' c/ ' + obra.inccPct + '% INCC/mês (base ' + brl(obra.constPendBase) + ')' : ''), val: obra.constPendINCC },
         { parte: 'Encargos de obra (Caixa)', nota: 'Boletos de obra registrados na aba Imóvel', val: obra.caixaObraTotal },
         { parte: 'Financiamento (' + (sim.ver === 'sac' ? 'SAC' : 'Price') + ' com extras)', nota: sel.meses + ' parcelas (' + brl(sel.principal) + ' principal + ' + brl(sel.juros) + ' juros + ' + brl(sel.encargos) + ' taxas)', val: sel.pago },
-        { parte: 'Reforma', nota: sim.reformaSim !== null ? 'Valor simulado em ⚙' : 'Soma atual de Imóvel › Reforma', val: obra.reformaUsada }
+        { parte: 'Reforma', nota: sim.reformaSim !== null ? 'Valor ajustado em ⚙' : 'Soma atual de Imóvel › Reforma', val: obra.reformaUsada }
       ], {
         foot: h('tr', {},
-          h('td', { colspan: 2 }, 'Custo total all-in (Construtora + Obra + Financiamento + Reforma)'),
-          h('td', { class: 'right' }, brl(totalAllIn)),
+          h('td', { colspan: 2 }, 'Custo total ao fim do financiamento (c/ reforma)'),
+          h('td', { class: 'right' }, brl(totalAllInFim)),
           h('td', { class: 'right' }, '100%'))
       }),
       h('p', { class: 'muted small', style: 'margin:10px 0 0' },
-        'Obs.: o lucro de revenda acima mede apenas o ganho patrimonial na venda (sem somar o aluguel economizado durante os anos em que você morar no imóvel).'));
+        'Referência de mercado: Índice FipeZAP São Paulo variou +6,56% (2024), +4,56% (2025) e +3,30% (2026) — média ~4,8% a.a. O lucro acima é apenas patrimonial na venda em ' + monthLabel(dataVendaYm) + ', sem somar o aluguel economizado morando no imóvel.'));
 
     const modeSwitch = h('div', { class: 'seg-switch' },
       [['anual', 'Por ano'], ['36', '36 meses'], ['all', 'Todos os meses']].map(([k, lab]) =>
@@ -497,7 +538,7 @@
       h('div', { class: 'grid g2' },
         section('Evolução do saldo devedor', null, boxSaldo),
         section('Composição do total pago (financiamento)', null, boxComp)),
-      section('Comparativo Price × SAC (incluindo construtora e reforma)', null,
+      section('Comparativo Price × SAC (com construtora e reforma)', null,
         table([
           { key: 'nome', label: 'Cenário' },
           { key: 'primeira', label: '1ª parcela', align: 'right', fmt: brl },
@@ -509,7 +550,13 @@
             return d > 0 ? h('span', { class: 'tag ok' }, '−' + brl(d)) : h('span', { class: 'tag err' }, '+' + brl(-d));
           } },
           { key: 'pago', label: 'Total Financiamento', align: 'right', fmt: brl },
-          { key: 'allIn', label: 'Total All-In (c/ obra + ref.)', align: 'right', render: (r) => h('b', {}, brl(obra.constTotal + obra.caixaObraTotal + obra.reformaUsada + r.pago)) }
+          { key: 'lucroVenda', label: 'Lucro em ' + monthLabel(dataVendaYm) + ' (Base)', align: 'right', render: (r) => {
+            if (!obra.valorCompra) return '—';
+            const nv = situacaoNaVenda(r, mesVenda);
+            const b = obra.constTotal + obra.caixaObraTotal + nv.pagoAteVenda + obra.reformaUsada;
+            const l = baseCenario.valEstimado * (1 - corrPct / 100) - nv.saldoNaVenda - b;
+            return h('span', { class: 'tag ' + (l >= 0 ? 'ok' : 'warn') }, (l >= 0 ? '+' : '') + brl(l));
+          } }
         ], [
           Object.assign({ nome: 'Price (sem extra)' }, cases.price),
           Object.assign({ nome: 'Price com extras' }, cases.priceX),
