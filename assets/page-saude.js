@@ -712,7 +712,7 @@
     const trMes = T.filter((t) => t.data >= d30).length;
     const metaSem = Number(sa.metaTreinosSem) || 3;
 
-    const box = h('div', { class: 'ai-box' }, h('p', { class: 'muted' }, 'A análise usa suas últimas medições de bioimpedância completas e o histórico recente de treinos do Hevy.'));
+    const box = h('div', { class: 'ai-box' }, h('p', { class: 'muted' }, 'Usa todos os atributos da bioimpedância (peso, gordura %/kg, subcutânea, MME %/kg, massa muscular/magra, visceral, água %, proteína %, ossos, IMC, TMB, idade metabólica e horário/condição) + histórico e exercícios do Hevy para gerar recomendações detalhadas de treino, calorias/macros e hidratação.'));
 
     mount(view,
       section('Metas de saúde', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editMetas }, 'Editar metas')],
@@ -739,16 +739,92 @@
   }
 
   function analisar(box) {
-    const B = sorted('Vinicius').map(enrichBal).slice(-10);
-    const T = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 20);
+    const B = sorted('Vinicius').map(enrichBal).slice(-12);
+    const TAll = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const T = TAll.slice(0, 20);
+    const d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    const tr30 = TAll.filter((t) => t.data >= d30).length;
+    const tr90 = TAll.filter((t) => t.data >= d90).length;
+    const streak = calcStreakSemanas(TAll);
     const sa = st.saude || {};
-    const prompt = 'Você é um educador físico e nutricionista esportivo. Escreva em português do Brasil, de forma objetiva, sem diagnóstico médico. ' +
-      'Altura ' + (sa.altura || '?') + ' cm. Metas: peso ' + (sa.metaPeso || '?') + ' kg, gordura ' + (sa.metaGordura || '?') + '%, treinos ' + (sa.metaTreinosSem || 3) + '/semana. ' +
-      'Medições (data | peso kg | gordura % / kg | MME kg | musc. total kg | visceral | água % | proteína % | TMB | idade met. | condição): ' +
-      B.map((b) => [b.data, b.peso, b.gordura + '%/' + fmt1(b._gorduraKg) + 'kg', b.mme, b.massaMuscular, b.visceral, b.agua, b.proteina, b.metabolismo, b.idadeMetabolica, b.condicao || b.obs].join(' | ')).join('; ') + '. ' +
-      'Treinos recentes (data | treino | séries | volume kg | duração min): ' +
-      T.map((t) => [t.data, t.titulo, t.series, t.volume, t.duracaoMin].join(' | ')).join('; ') + '. ' +
-      'Diga a tendência real (considerando que medições fora do jejum oscilam), o que está funcionando, e 4 ajustes práticos de treino e alimentação para as próximas 4 semanas. Não invente números.';
+
+    // Resumo de progressão de cargas nos principais exercícios (quando `detalhes` existir)
+    const exMap = {};
+    TAll.slice().reverse().forEach((t) => {
+      (t.detalhes || []).forEach((ex) => {
+        const nome = String(ex.n || ex.nome || '').trim();
+        if (!nome) return;
+        if (!exMap[nome]) exMap[nome] = [];
+        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0, s: Number(ex.s) || 0 });
+      });
+    });
+    const topEx = Object.keys(exMap)
+      .sort((a, b) => exMap[b].length - exMap[a].length)
+      .slice(0, 15)
+      .map((n) => {
+        const pts = exMap[n];
+        const ini = pts[0], fim = pts[pts.length - 1];
+        const pr = Math.max(...pts.map((p) => p.max), 0);
+        return n + ' (' + pts.length + '×): ini ' + fmt1(ini.max) + 'kg → atual ' + fmt1(fim.max) + 'kg (PR ' + fmt1(pr) + 'kg, 1RM ' + fmt1(fim.rm) + 'kg)';
+      });
+
+    const balLinhas = B.map((b) => [
+      b.data,
+      'peso=' + fmt1(b.peso) + 'kg',
+      'gord=' + fmt1(b.gordura) + '%/' + fmt1(b._gorduraKg) + 'kg',
+      b.gorduraSubcutanea != null && b.gorduraSubcutanea !== '' ? 'subcut=' + fmt1(b.gorduraSubcutanea) + '%' : null,
+      'MME=' + fmt1(b.mme) + 'kg/' + fmt1(b._mmePct) + '%',
+      b.massaMuscular ? 'muscTotal=' + fmt1(b.massaMuscular) + 'kg' : null,
+      b._massaMagra ? 'massaMagra=' + fmt1(b._massaMagra) + 'kg' : null,
+      'visceral=' + fmt1(b.visceral),
+      'agua=' + fmt1(b.agua) + '%',
+      'proteina=' + fmt1(b.proteina) + '%',
+      'ossos=' + fmt2(b.ossos) + 'kg',
+      'IMC=' + fmt1(b._imc),
+      'TMB=' + fmt1(b.metabolismo) + 'kcal',
+      'idadeMet=' + (b.idadeMetabolica || '—'),
+      [b.condicao, b.horario, b.obs].filter(Boolean).join(' ')
+    ].filter(Boolean).join(' | ')).join('\n');
+
+    const treinoLinhas = T.map((t) => {
+      const base = [
+        t.data,
+        t.titulo,
+        (t.exercicios || 0) + ' ex',
+        (t.series || 0) + ' séries',
+        Math.round(t.volume || 0) + ' kg',
+        t.duracaoMin ? t.duracaoMin + ' min' : ''
+      ].filter(Boolean).join(' | ');
+      const det = (t.detalhes || []).length
+        ? ' :: ' + t.detalhes.map((e) => (e.n || e.nome) + '(' + e.s + 's, máx ' + fmt1(e.max) + 'kg)').join(', ')
+        : '';
+      return base + det;
+    }).join('\n');
+
+    const prompt = [
+      'Você é um educador físico e nutricionista esportivo experiente. Responda em português do Brasil, de forma objetiva, técnica mas prática, sem diagnóstico médico e sem inventar números que não estejam nos dados.',
+      '',
+      'PERFIL E METAS:',
+      '- Altura: ' + (sa.altura || '?') + ' cm',
+      '- Meta de peso: ' + (sa.metaPeso || 'não definida') + ' kg | Meta de gordura: ' + (sa.metaGordura || 'não definida') + '% | Meta de treinos: ' + (sa.metaTreinosSem || 3) + '/semana',
+      '- Frequência real Hevy: ' + tr30 + ' treinos nos últimos 30 dias (' + (tr30 / 4.3).toFixed(1) + '/sem), ' + tr90 + ' nos últimos 90 dias (' + (tr90 / 12.8).toFixed(1) + '/sem), sequência atual: ' + streak + ' semanas.',
+      '',
+      'BIOIMPEDÂNCIA (ordem cronológica):',
+      balLinhas || 'Sem medições.',
+      '',
+      'TREINOS RECENTES (Hevy):',
+      treinoLinhas || 'Sem treinos.',
+      topEx.length ? ('\nPROGRESSÃO NOS PRINCIPAIS EXERCÍCIOS:\n' + topEx.join('\n')) : '',
+      '',
+      'ENTREGUE A ANÁLISE ESTRUTURADA EM 5 BLOCOS:',
+      '1. Diagnóstico real da composição corporal: tendência de gordura (kg e %), preservação/ganho de MME e massa magra, visceral, água %, proteína %, TMB e idade metabólica (descontando oscilações de horário/jejum).',
+      '2. Estratégia nutricional avançada (calorias e macros): estime o TDEE a partir da TMB medida + frequência real de treinos; proponha alvo calórico diário, proteína (g/kg e g/dia), carboidratos (dia de treino vs descanso), gorduras, fibras e timing pré/pós-treino alinhados à meta.',
+      '3. Protocolo de hidratação (água): meta diária em litros baseada no peso, no % de água corporal da balança e no tempo de treino; distribuição ao longo do dia, impacto na síntese proteica/performance e na precisão da bioimpedância.',
+      '4. Análise dos treinos (Hevy): consistência, volume semanal, equilíbrio entre splits/grupos musculares e progressão de cargas/PRs (se houver exercícios detalhados).',
+      '5. Plano de ação para as próximas 4 semanas: 4 a 5 ajustes concretos, mensuráveis e priorizados.'
+    ].filter(Boolean).join('\n');
+
     D.askAI(prompt, box);
   }
 
