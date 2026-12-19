@@ -570,18 +570,36 @@
         }),
         criptoBlock),
       hist.length > 1 ? section('Evolução do patrimônio', null, evol) : null,
-      section('Repasses de lucro da Dungeon Co.', null,
-        h('p', { class: 'muted small', style: 'margin-top:0' }, 'Entram automaticamente quando um repasse para Vinicius é registrado no caixa da Dungeon Co. Neste mês: ' + brl(repMes) + '.'),
-        table([
-          { key: 'data', label: 'Data', fmt: fmtDate },
-          { key: 'descricao', label: 'Descrição' },
-          { key: 'valor', label: 'Valor', align: 'right', fmt: brl }
-        ], repasses.slice(0, 12), {
-          empty: 'Nenhum repasse registrado ainda.',
-          foot: repasses.length ? h('tr', {},
-            h('td', { colspan: 2 }, 'Total no ano'),
-            h('td', { class: 'right' }, brl(sum(repasses.filter((r) => String(r.data).slice(0, 4) === mesAtual.slice(0, 4)), (r) => r.valor)))) : null
-        })));
+      (() => {
+        const anoAtual = mesAtual.slice(0, 4);
+        const extrasMan = (st.entradasExtras || []).map((e) => Object.assign({ _kind: 'extra' }, e));
+        const extrasRep = repasses.map((r) => ({ _kind: 'repasse', data: r.data, origem: 'Dungeon Co.', descricao: r.descricao || 'Repasse de lucro', destino: 'Livre', valor: r.valor }));
+        const todosExtras = extrasMan.concat(extrasRep).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+        const totMes = sum(todosExtras.filter((x) => ym(x.data) === mesAtual), (x) => x.valor);
+        const totAno = sum(todosExtras.filter((x) => String(x.data || '').slice(0, 4) === anoAtual), (x) => x.valor);
+        return section('Ganhos extras e repasses (Dungeon Co.)', [
+          h('span', { class: 'tag ok' }, 'Mês: ' + brl(totMes)),
+          h('span', { class: 'tag' }, 'Ano ' + anoAtual + ': ' + brl(totAno)),
+          h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editGanhoExtra() }, '+ Ganho extra')
+        ],
+          h('p', { class: 'muted small', style: 'margin-top:0' }, 'Reúne os ganhos extras lançados aqui ou no Check-in mensal + repasses automáticos do caixa da Dungeon Co.'),
+          table([
+            { key: 'data', label: 'Data', fmt: fmtDate },
+            { key: 'origem', label: 'Origem', render: (r) => h('span', { class: 'tag ' + (r._kind === 'repasse' ? 'ok' : 'info') }, r.origem || 'Outro') },
+            { key: 'descricao', label: 'Descrição', render: (r) => r.descricao || '—' },
+            { key: 'destino', label: 'Destino', render: (r) => h('span', { class: 'tag' }, r.destino || 'Livre') },
+            { key: 'valor', label: 'Valor', align: 'right', fmt: brl },
+            { key: 'act', label: '', align: 'right', render: (r) => r._kind === 'extra'
+              ? h('button', { class: 'icon-btn sm', type: 'button', title: 'Editar', onclick: () => editGanhoExtra(r) }, '✎')
+              : h('span', { class: 'muted small' }, 'auto') }
+          ], todosExtras.slice(0, 20), {
+            empty: 'Nenhum ganho extra ou repasse registrado ainda.',
+            foot: todosExtras.length ? h('tr', {},
+              h('td', { colspan: 4 }, 'Total no ano (' + anoAtual + ')'),
+              h('td', { class: 'right' }, brl(totAno)),
+              h('td', {})) : null
+          }));
+      })());
 
     donutWidget.draw();
     if (hist.length > 1) {
@@ -593,6 +611,36 @@
       });
     }
     if (cripto().length && !cotLoading) fetchCotacoes(false);
+  }
+
+  async function editGanhoExtra(row) {
+    const isEdit = Boolean(row && row.id);
+    row = row || {};
+    await form({
+      title: isEdit ? 'Editar ganho extra' : 'Registrar ganho extra',
+      fields: [
+        { name: 'data', label: 'Data', type: 'date', value: row.data || today(), required: true },
+        { name: 'origem', label: 'De onde veio (origem)', type: 'select', options: ['EXEC', 'Dungeon Co.', 'Freelance', '13º / Bônus', 'Dividendos / Rendimento', 'Reembolso', 'Presente', 'Outro'], value: row.origem || 'EXEC' },
+        { name: 'valor', label: 'Valor (R$)', type: 'number', value: row.valor, required: true },
+        { name: 'destino', label: 'Destino', type: 'select', options: OBJ, value: row.destino || 'Reforma' },
+        { name: 'descricao', label: 'Descrição (opcional)', value: row.descricao || '', full: true }
+      ],
+      onSubmit: async (v) => {
+        const list = (st.entradasExtras || []).slice();
+        const item = { id: row.id || D.uid(), data: v.data, origem: v.origem, valor: Number(v.valor) || 0, destino: v.destino, descricao: v.descricao };
+        const idx = list.findIndex((x) => x.id === item.id);
+        if (idx >= 0) list[idx] = item; else list.push(item);
+        st = await D.settings.set('personal', { entradasExtras: list });
+        toast('Ganho extra salvo.');
+        render();
+      },
+      onDelete: isEdit ? async () => {
+        const list = (st.entradasExtras || []).filter((x) => x.id !== row.id);
+        st = await D.settings.set('personal', { entradasExtras: list });
+        toast('Ganho extra removido.');
+        render();
+      } : null
+    });
   }
 
   async function editParams() {
