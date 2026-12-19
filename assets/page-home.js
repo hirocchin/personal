@@ -9,8 +9,11 @@
     } catch (e) { return null; }
   }
 
-  function alocacao(st, cot) {
-    const metaRes = Number(st.metaReserva) || 0;
+  function alocacao(st, cot, custoVida) {
+    const mesesRes = Math.max(1, Number(st.mesesReserva) || 3);
+    const metaRes = st.reservaAuto !== false && custoVida > 0
+      ? Math.round(custoVida * mesesRes * 100) / 100
+      : (Number(st.metaReserva) || 0);
     let reservaBruto = 0, obraDireta = 0, reforma = 0, livre = 0;
     (st.contas || []).forEach((c) => {
       const s = Number(c.saldo) || 0;
@@ -42,10 +45,13 @@
     ]);
     const d = many.data;
     const cot = loadCachedCot();
-    const o = alocacao(st, cot);
     const renda = Number(st.renda) || 0;
-    const orcado = sum(d.fin_orcamento || [], (r) => r.valor) + sum(d.fin_esporadicas || [], (r) => (Number(r.valor) || 0) * (Number(r.vezesAno) || 0) / 12);
+    const provEsp = sum(d.fin_esporadicas || [], (r) => (Number(r.valor) || 0) * (Number(r.vezesAno) || 0) / 12);
+    const orcado = sum(d.fin_orcamento || [], (r) => r.valor) + provEsp;
+    const custoVida = sum((d.fin_orcamento || []).filter((r) => r.tipo !== 'Investimento'), (r) => r.valor) + provEsp;
+    const o = alocacao(st, cot, custoVida);
     const sobra = renda - orcado;
+    const runway = custoVida > 0 ? o.total / custoVida : 0;
     const reservaRatio = o.metaRes ? o.reserva / o.metaRes : 0;
     const metaRef = Number(st.metaReforma) || 0;
 
@@ -76,7 +82,8 @@
         kpi('Cartão (' + monthLabel(refMes) + ')', brl(cartaoTotal), 'fatura de referência')),
       h('div', { class: 'hub-cards' },
         card('financas/', 'Finanças', [
-          ['Orçado por mês', brl(orcado)],
+          ['Custo de vida / mês', brl(custoVida)],
+          ['Runway atual', custoVida > 0 ? runway.toFixed(1).replace('.', ',') + ' meses' : '—'],
           ['Provisão da obra', brl(o.obra)],
           ['Fundo de reforma', brl(o.reforma) + (metaRef ? ' / ' + brl(metaRef) : '')]
         ], progress(reservaRatio, reservaRatio >= 1 ? 'ok' : 'warn')),

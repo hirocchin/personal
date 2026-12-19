@@ -87,15 +87,61 @@
     return p ? p * (Number(c.quantidade) || 0) : 0;
   };
 
+  const provisaoEsp = () => sum(data.fin_esporadicas || [], (r) => (Number(r.valor) || 0) * (Number(r.vezesAno) || 0) / 12);
+  const orcado = () => sum(data.fin_orcamento || [], (r) => r.valor) + provisaoEsp();
+
+  function grupoOrcamento(r) {
+    const t = r.tipo || '';
+    if (t === 'Fixo') return 'Fixo';
+    if (t === 'Cartão essencial') return 'Cartão essencial';
+    if (t === 'Gasto livre') return 'Gasto livre';
+    if (t === 'Investimento') return 'Investimento';
+    return CATS_ESSENCIAIS_DEF.has(normStr(r.categoria)) ? 'Cartão essencial' : 'Gasto livre';
+  }
+
+  /** Custo de vida mensal = todos os gastos do orçamento (fixos + cartão + livres + provisões anuais), sem contar aportes/investimentos */
+  function custoVida() {
+    const gastos = sum((data.fin_orcamento || []).filter((r) => grupoOrcamento(r) !== 'Investimento'), (r) => r.valor);
+    return gastos + provisaoEsp();
+  }
+
+  function reservaAuto() {
+    return st.reservaAuto !== false;
+  }
+
+  function mesesReserva() {
+    return Math.max(1, Number(st.mesesReserva) || 3);
+  }
+
+  function taxaRetiradaAA() {
+    const v = Number(st.taxaRetiradaAA);
+    return isFinite(v) && v > 0 ? v : 4;
+  }
+
+  function metaReservaEfetiva() {
+    if (reservaAuto()) {
+      const cv = custoVida();
+      if (cv > 0) return Math.round(cv * mesesReserva() * 100) / 100;
+    }
+    return Number(st.metaReserva) || 0;
+  }
+
+  function fmtRunway(meses) {
+    if (!isFinite(meses) || meses <= 0) return '0 meses';
+    if (meses < 1) return Math.round(meses * 30) + ' dias (' + meses.toFixed(1).replace('.', ',') + ' mês)';
+    if (meses >= 24) return (meses / 12).toFixed(1).replace('.', ',') + ' anos (' + Math.round(meses) + 'm)';
+    return meses.toFixed(1).replace('.', ',') + (meses < 2 ? ' mês' : ' meses');
+  }
+
   /**
    * Regra do Privilège DI (Reserva -> Obra):
-   * Todo saldo em contas de "Reserva" preenche primeiro a meta da reserva de emergência (metaReserva).
+   * Todo saldo em contas de "Reserva" preenche primeiro a meta da reserva de emergência (auto = 3× custo de vida).
    * Somente o excedente acima desse piso conta automaticamente para a Provisão da obra.
    * Em caso de saque, o excedente da obra diminui primeiro, preservando o piso da reserva;
    * se cair abaixo do piso, a parcela da obra zera até a reserva ser recomposta.
    */
   function alocacaoPatrimonio() {
-    const metaRes = Number(st.metaReserva) || 0;
+    const metaRes = metaReservaEfetiva();
     let reservaBruto = 0, obraDireta = 0, reforma = 0, livre = 0;
     contas().forEach((c) => {
       const sal = Number(c.saldo) || 0;
@@ -117,24 +163,12 @@
     };
   }
 
-  const provisaoEsp = () => sum(data.fin_esporadicas || [], (r) => (Number(r.valor) || 0) * (Number(r.vezesAno) || 0) / 12);
-  const orcado = () => sum(data.fin_orcamento || [], (r) => r.valor) + provisaoEsp();
-
   const categorias = () => {
     const set = new Set((data.fin_orcamento || []).map((r) => r.categoria).filter(Boolean));
     (data.cartao_lanc || []).forEach((r) => { if (r.categoria) set.add(r.categoria); });
     ['Outros', 'Sem categoria'].forEach((c) => set.add(c));
     return Array.from(set);
   };
-
-  function grupoOrcamento(r) {
-    const t = r.tipo || '';
-    if (t === 'Fixo') return 'Fixo';
-    if (t === 'Cartão essencial') return 'Cartão essencial';
-    if (t === 'Gasto livre') return 'Gasto livre';
-    if (t === 'Investimento') return 'Investimento';
-    return CATS_ESSENCIAIS_DEF.has(normStr(r.categoria)) ? 'Cartão essencial' : 'Gasto livre';
-  }
 
   function naturezaCategoriaCartao(cat) {
     const c = normStr(cat);
@@ -331,10 +365,19 @@
   /* ---------------- 1. VISÃO GERAL ---------------- */
   function renderVisao() {
     const renda = Number(st.renda) || 0;
+    const cv = custoVida();
     const totalOrc = orcado();
     const sobra = renda - totalOrc;
     const o = alocacaoPatrimonio();
     const metaRes = o.metaRes;
+    const mRes = mesesReserva();
+    const isResAuto = reservaAuto();
+    const tsrAA = taxaRetiradaAA();
+    const runwayTotal = cv > 0 ? o.total / cv : 0;
+    const runwayRes = cv > 0 ? o.reservaBruto / cv : 0;
+    const retiradaMensal = o.total * (tsrAA / 100) / 12;
+    const patrimonioFire = cv > 0 ? (cv * 12) / (tsrAA / 100) : 0;
+    const coberturaTsr = cv > 0 ? retiradaMensal / cv : 0;
     const metaRef = Number(st.metaReforma) || 0;
     const inter = proxIntermediaria();
     const metaObra = inter ? Number(inter.valor) || 0 : Number(st.metaObra) || 0;
@@ -371,11 +414,12 @@
 
     const nomeRes = contas().filter((c) => c.objetivo === 'Reserva' || c.objetivo === 'Reserva + Obra').map((c) => c.nome).join(' + ') || 'contas de Reserva';
 
+    const tagAutoRes = isResAuto ? ' (' + mRes + '× custo de vida de ' + brl(cv) + ')' : ' (valor manual)';
     const notaReserva = metaRes > 0
       ? (o.excedenteObra > 0
-        ? 'Piso atingido em ' + nomeRes + '. Excedente de ' + brl(o.excedenteObra) + ' direcionado automaticamente para Obra.'
-        : nomeRes + ' preenche primeiro este piso (' + brl(metaRes) + ') antes de somar para a Obra.')
-      : 'Defina a meta da reserva em Editar metas.';
+        ? 'Piso automático atingido em ' + nomeRes + tagAutoRes + '. Excedente de ' + brl(o.excedenteObra) + ' vai para Obra.'
+        : nomeRes + ' preenche primeiro este piso' + tagAutoRes + ' antes de somar para a Obra.')
+      : 'Cadastre seus gastos no Orçamento ou defina a meta em Editar metas.';
 
     const notaObra = inter
       ? ('Intermediária de ' + fmtDate(inter.data) + ' (corrige pelo INCC). ' +
@@ -441,19 +485,56 @@
       ], cripto(), { onEdit: editCriptoItem, empty: 'Nenhuma cripto cadastrada.' }),
       h('p', { class: 'small ' + (cotError ? '' : 'muted'), style: cotError ? 'color:var(--warn);margin-top:8px' : 'margin-top:8px' }, cotStatus));
 
+    const autonomiaCard = section('Autonomia financeira · Runway e Taxa Segura de Retirada', [
+      h('span', { class: 'tag info' }, 'TSR ' + tsrAA.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '% a.a.'),
+      h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Ajustar taxas')
+    ],
+      h('div', { class: 'kv-grid', style: 'margin-bottom:14px' },
+        h('div', { class: 'kv-box' },
+          h('div', { class: 'k' }, 'Custo de vida mensal (automático)'),
+          h('div', { class: 'v' }, brl(cv)),
+          h('div', { class: 'sub-cell' }, renda > 0
+            ? 'Renda ' + brl(renda) + ' − gastos ' + brl(cv) + ' = sobra ' + brl(renda - cv) + ' (' + pct(cv / renda) + ' gasto)'
+            : 'Soma automática do Orçamento (sem investimentos)')),
+        h('div', { class: 'kv-box' },
+          h('div', { class: 'k' }, 'Runway (autonomia sem renda)'),
+          h('div', { class: 'v', style: 'color:' + (runwayTotal >= mRes ? 'var(--ok)' : 'var(--warn)') }, cv > 0 ? fmtRunway(runwayTotal) : '—'),
+          h('div', { class: 'sub-cell' }, cv > 0
+            ? 'Patrimônio total ÷ custo de vida · Só Reserva: ' + fmtRunway(runwayRes)
+            : 'Cadastre gastos no Orçamento')),
+        h('div', { class: 'kv-box' },
+          h('div', { class: 'k' }, 'Retirada segura hoje (' + tsrAA.toLocaleString('pt-BR') + '% a.a.)'),
+          h('div', { class: 'v' }, brl(retiradaMensal) + '/mês'),
+          h('div', { class: 'sub-cell' }, brl(retiradaMensal * 12) + '/ano · cobre ' + (cv > 0 ? pct(coberturaTsr, 2) : '—') + ' do seu custo de vida')),
+        h('div', { class: 'kv-box' },
+          h('div', { class: 'k' }, 'Meta de Independência (FIRE)'),
+          h('div', { class: 'v' }, patrimonioFire > 0 ? brl(patrimonioFire) : '—'),
+          h('div', { class: 'sub-cell' }, patrimonioFire > 0
+            ? Math.round(12 / (tsrAA / 100)) + '× custo mensal · faltam ' + brl(Math.max(0, patrimonioFire - o.total))
+            : 'Cadastre gastos no Orçamento'))),
+      patrimonioFire > 0 ? h('div', { class: 'meta-item' },
+        h('div', { class: 'meta-top' },
+          h('span', { class: 'meta-title' }, 'Progresso para viver de renda (TSR ' + tsrAA.toLocaleString('pt-BR') + '% a.a.)', h('span', { class: 'tag ' + (coberturaTsr >= 1 ? 'ok' : 'info') }, pct(Math.min(1, coberturaTsr), 2))),
+          h('span', { class: 'meta-vals' }, h('b', {}, brl(o.total)), ' de ' + brl(patrimonioFire))),
+        progress(coberturaTsr, coberturaTsr >= 1 ? 'ok' : '')) : null,
+      h('p', { class: 'muted small', style: 'margin:10px 0 0' },
+        h('b', {}, 'Runway'), ': quantos meses seu dinheiro atual paga suas contas se sua renda zerar hoje. ',
+        h('b', {}, 'Taxa Segura de Retirada (TSR)'), ': quanto você pode sacar por mês do patrimônio investido (padrão 4% a.a.) sem o dinheiro acabar no longo prazo.'));
+
     mount(view,
       h('div', { class: 'grid g4' },
         kpi('Patrimônio total', brl(o.total), (ultimaAtt ? 'saldos de ' + fmtDate(ultimaAtt) : 'atualize os saldos') + (o.Cripto > 0 ? ' · cripto ' + brl(o.Cripto) : ''), 'accent'),
-        kpi('Renda mensal', brl(renda), 'orçado ' + brl(totalOrc) + (renda ? ' (' + pct(totalOrc / renda) + ')' : '')),
+        kpi('Custo de vida mensal', brl(cv), 'renda ' + brl(renda) + (renda ? ' (' + pct(cv / renda) + ' comprometido)' : '')),
         kpi('Sobra prevista', brl(sobra), renda ? pct(sobra / renda) + ' da renda livre p/ metas' : '', sobra >= 0 ? 'ok' : 'err'),
-        kpi('Cartão (' + monthLabel(refMesCartao) + ')', brl(totalCartao), lancRef.length + ' lançamentos' + (semCatCartao ? ' · ' + semCatCartao + ' sem cat.' : ''), semCatCartao ? 'warn' : '')),
+        kpi('Runway atual', cv > 0 ? fmtRunway(runwayTotal) : '—', 'reserva ' + mRes + '×: ' + brl(metaRes) + (semCatCartao ? ' · ' + semCatCartao + ' s/ cat.' : ''), runwayTotal >= mRes ? 'ok' : 'warn')),
       h('div', { class: 'grid g2' },
         section('Metas e cascata Reserva → Obra', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar metas')],
           h('div', { class: 'meta-list' },
-            metaCard('Reserva de emergência', o.Reserva, metaRes, notaReserva),
+            metaCard('Reserva de emergência' + (isResAuto ? ' (' + mRes + '×)' : ''), o.Reserva, metaRes, notaReserva),
             metaCard('Provisão da obra', o.Obra, metaObra, notaObra),
             metaCard('Fundo de reforma', o.Reforma, metaRef, notaReforma))),
         section('Onde está o dinheiro', [switcher], donutWidget.el)),
+      autonomiaCard,
       section('Contas e investimentos', [
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editConta() }, '+ Nova conta'),
         h('button', { class: 'btn sm', type: 'button', onclick: atualizarSaldos }, 'Atualizar saldos')],
@@ -515,14 +596,18 @@
   }
 
   async function editParams() {
+    const cv = custoVida();
     await form({
-      title: 'Renda e metas', fields: [
-        { name: 'renda', label: 'Renda mensal de referência', type: 'number', value: st.renda },
-        { name: 'metaReserva', label: 'Piso da reserva de emergência (ex.: 10000)', type: 'number', value: st.metaReserva, hint: 'Acima deste valor, o saldo em contas de Reserva passa a contar automaticamente para a Obra.' },
+      title: 'Renda, metas e taxas', fields: [
+        { name: 'renda', label: 'Renda mensal de referência (R$)', type: 'number', value: st.renda },
+        { name: 'mesesReserva', label: 'Meses da reserva de emergência', type: 'number', value: mesesReserva(), hint: 'Hoje: ' + mesesReserva() + '× ' + brl(cv) + ' = ' + brl(cv * mesesReserva()) + '.' },
+        { name: 'reservaAuto', label: 'Calcular reserva automaticamente (× custo de vida)', type: 'checkbox', value: reservaAuto() },
+        { name: 'metaReserva', label: 'Piso manual da reserva (só se desmarcar automática)', type: 'number', value: st.metaReserva },
+        { name: 'taxaRetiradaAA', label: 'Taxa segura de retirada (% a.a.)', type: 'number', step: 'any', value: taxaRetiradaAA(), hint: 'Padrão de mercado: 4% a.a. (conservador: 3,5%).' },
         { name: 'metaObra', label: 'Provisão da obra (fallback sem intermediária)', type: 'number', value: st.metaObra },
-        { name: 'metaReforma', label: 'Meta do fundo de reforma', type: 'number', value: st.metaReforma },
+        { name: 'metaReforma', label: 'Meta do fundo de reforma (R$)', type: 'number', value: st.metaReforma },
         { name: 'metaReformaData', label: 'Prazo da meta de reforma', type: 'date', value: st.metaReformaData }],
-      onSubmit: async (v) => { st = await D.settings.set('personal', v); toast('Metas salvas.'); render(); }
+      onSubmit: async (v) => { st = await D.settings.set('personal', v); toast('Metas e taxas salvas.'); render(); }
     });
   }
 
@@ -690,11 +775,14 @@
         }));
     };
 
+    const cv = custoVida();
+    const metaResAuto = metaReservaEfetiva();
+
     mount(view,
       h('div', { class: 'grid g4' },
-        kpi('Contas fixas', brl(totFixos), renda ? pct(totFixos / renda) + ' da renda' : ''),
+        kpi('Custo de vida mensal', brl(cv), 'fixos ' + brl(totFixos) + ' · cartão ' + brl(totEss + totLivres) + (totEsp ? ' · anuais ' + brl(totEsp) : ''), 'accent'),
+        kpi('Reserva automática (' + mesesReserva() + '×)', brl(metaResAuto), reservaAuto() ? 'atualiza junto com o custo de vida' : 'modo manual em Visão geral', 'info'),
         kpi('Cartão planejado', brl(totEss + totLivres), 'essencial ' + brl(totEss) + ' · livre ' + brl(totLivres)),
-        kpi('Provisões anuais', brl(totEsp), espRows.length + (espRows.length === 1 ? ' item' : ' itens') + ' rateados/mês'),
         kpi('Sobra mensal', brl(sobra), renda ? pct(sobra / renda) + ' da renda de ' + brl(renda) : '', sobra >= 0 ? 'ok' : 'err')),
       section('Distribuição da renda mensal', [
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editEsp() }, '+ Provisão anual'),

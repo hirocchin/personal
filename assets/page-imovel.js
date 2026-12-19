@@ -173,6 +173,9 @@
         section('Desembolso mensal (obra)', [scopeSwitch], boxFluxo)),
       section('Ficha do contrato e valorização', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Editar dados')],
         h('div', { class: 'kv-grid' }, kvItems.map(([k, v]) => h('div', { class: 'kv-box' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v)))),
+        (!info.assinatura || !info.liberadoCaixa)
+          ? h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'Dica: clique em Importar Extrato PDF acima para preencher automaticamente a data de assinatura, área privativa e valor já liberado pela Caixa.')
+          : null,
         info.obs ? h('div', { class: 'banner', style: 'margin-top:12px' }, info.obs) : null));
 
     // Gráfico 1: Progressão acumulada de pagamentos (realizado vs projetado)
