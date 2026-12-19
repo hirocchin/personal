@@ -18,6 +18,7 @@
     sim = Object.assign({}, DEF, s.sim || {});
     const d = many.data;
     if (d.fin_orcamento) sobra = (Number(s.renda) || 0) - sum(d.fin_orcamento, (r) => r.valor) - sum(d.fin_esporadicas || [], (r) => (Number(r.valor) || 0) * (Number(r.vezesAno) || 0) / 12);
+    document.addEventListener('themechange', () => render());
     render();
   });
 

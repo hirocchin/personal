@@ -22,6 +22,7 @@
     if (!data.imovel_parcelas) return;
     ({ resumo: renderResumo, parcelas: renderParcelas, reforma: renderReforma })[current]();
   }
+  document.addEventListener('themechange', () => render());
 
   const im = () => st.imovel || {};
 
@@ -35,7 +36,7 @@
     const contrato = Number(im().valorContrato) || 0;
     const box = chartBox(280);
 
-    view.replaceChildren(
+    view.replaceChildren(...[
       h('div', { class: 'grid g4' },
         kpi('Valor de contrato', brl(contrato), im().entrega ? 'chaves em ' + fmtDate(im().entrega) : 'defina a entrega'),
         kpi('Já pago', brl(pago), P.filter((p) => p.pago).length + ' parcelas'),
@@ -43,7 +44,8 @@
         kpi('Custo com reforma', brl(pago + aPagar + refEst), 'parcelas + reforma estimada')),
       section('Parcelas por mês', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editParams }, 'Dados do imóvel')], box,
         h('p', { class: 'muted small' }, 'Pagas em cor cheia, pendentes por tipo. O financiamento da Caixa depois das chaves fica no simulador.')),
-      im().obs ? section('Anotações', null, h('p', {}, im().obs)) : null);
+      im().obs ? section('Anotações', null, h('p', {}, im().obs)) : null
+    ].filter(Boolean));
 
     const keys = Array.from(new Set(P.map((p) => ym(p.data)))).sort();
     const tipos = Array.from(new Set(P.map((p) => p.tipo || 'Outro')));

@@ -24,6 +24,7 @@
     if (!data.saude_balanca) return;
     ({ balanca: renderBalanca, treinos: renderTreinos, analise: renderAnalise })[current]();
   }
+  document.addEventListener('themechange', () => render());
 
   const fmt1 = (v) => (v === '' || v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
   const delta = (a, b) => { if (a === '' || b === '' || a == null || b == null) return ''; const d = Number(a) - Number(b); return (d > 0 ? '+' : '') + d.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
