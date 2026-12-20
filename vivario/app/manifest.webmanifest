@@ -1,0 +1,17 @@
+{
+  "name": "Vivário Axie — Conselho da Semana",
+  "short_name": "Vivário Axie",
+  "description": "Vivário multiagente com seus Axies e árvores PVU para organizar e negociar sua semana.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1a15",
+  "theme_color": "#14231c",
+  "icons": [
+    {
+      "src": "https://axiecdn.axieinfinity.com/axies/8926940/axie/axie-full-transparent.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

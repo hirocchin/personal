@@ -11,7 +11,7 @@
 
   const HUBS = [
     { key: 'personal', role: 'personal', name: 'Pessoal', base: '/personal/', links: [], pages: [
-      ['Início', ''], ['Finanças', 'financas/'], ['Imóvel', 'imovel/'], ['Simulador Price', 'imovel/simulador-price/'], ['Saúde', 'saude/']] },
+      ['Início', ''], ['Finanças', 'financas/'], ['Imóvel', 'imovel/'], ['Simulador Price', 'imovel/simulador-price/'], ['Saúde', 'saude/'], ['Vivário', 'vivario/']] },
     { key: 'dungeon', role: 'dungeon', name: 'Dungeon Co.', base: '/dungeon-co/', links: [], pages: [
       ['Painel', ''], ['Caixa', 'caixa/'], ['Produção', 'producao/'], ['Orçamento & Estoque', 'orcamento/'], ['Fiscal', 'fiscal/', 'fiscal']] },
     { key: 'inteli', role: 'inteli', name: 'Inteli', base: '/inteli/', links: [], pages: [

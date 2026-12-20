@@ -216,6 +216,7 @@
           h('h1', {}, 'Olá, ' + ((userObj && userObj.name) || '').split(' ')[0]),
           h('p', { class: 'muted' }, 'Painel geral de ' + monthLabel(mesAtual) + ' · finanças, imóvel, saúde e negócios.')),
         h('div', { class: 'row' },
+          h('a', { class: 'btn ghost sm', href: 'vivario/' }, 'Vivário Axie'),
           h('a', { class: 'btn ghost sm', href: '/dungeon-co/' }, 'Dungeon Co. ↗'),
           h('a', { class: 'btn sm', href: 'checkin/' },
             'Check-in mensal',
@@ -277,6 +278,7 @@
             h('a', { class: 'btn sm', href: 'checkin/' }, 'Check-in mensal (' + feitosMes + '/5)'),
             h('a', { class: 'btn ghost sm', href: 'imovel/simulador-price/' }, 'Simulador Price'),
             h('a', { class: 'btn ghost sm', href: 'financas/#cartao' }, 'Fatura do cartão'),
+            h('a', { class: 'btn ghost sm', href: 'vivario/' }, 'Vivário Axie'),
             h('a', { class: 'btn ghost sm', href: '/dungeon-co/' }, 'Dungeon Co. ↗')))));
 
     if (patMode === 'evolucao' && hist.length > 1) {
