@@ -1,12 +1,12 @@
-/* Pessoal • Saúde (bioimpedância completa, treinos do Hevy com PRs/cargas e análise por IA) */
+/* Pessoal • Saúde (bioimpedância completa + meta de MME, Treinos do mês atual com músculos treinados, Histórico clicável por mês e análise IA) */
 (function () {
   const D = Dash;
-  const { h, kpi, progress, table, form, section, chart, chartBox, sum, today, fmtDate, toast, busy } = D;
+  const { h, kpi, table, form, section, chart, chartBox, sum, ym, today, monthLabel, fmtDate, toast, busy } = D;
   const S = { bal: D.store('saude_balanca'), tre: D.store('saude_treinos') };
 
   let data = {}, st = {}, view, current = 'balanca', pessoa = 'Vinicius';
-  let treinoBusca = '';
   let exSelecionado = '';
+  let histMesAberto = null; // 'YYYY-MM' selecionado na aba Histórico
 
   function mount(el, ...items) {
     if (!el) return;
@@ -49,7 +49,6 @@
     .filter((b) => quem(b) === (p || 'Vinicius'))
     .sort((a, b) => String(a.data).localeCompare(String(b.data)));
 
-  /** Enriquece uma medição com métricas derivadas quando não vieram explícitas da balança */
   function enrichBal(b) {
     if (!b) return null;
     const peso = Number(b.peso) || 0;
@@ -66,15 +65,9 @@
     const imc = b.imc !== '' && b.imc != null
       ? Number(b.imc)
       : (peso > 0 && alturaCm > 0 ? Math.round((peso / Math.pow(alturaCm / 100, 2)) * 10) / 10 : null);
-    return Object.assign({}, b, {
-      _gorduraKg: gorduraKg,
-      _massaMagra: massaMagra,
-      _mmePct: mmePct,
-      _imc: imc
-    });
+    return Object.assign({}, b, { _gorduraKg: gorduraKg, _massaMagra: massaMagra, _mmePct: mmePct, _imc: imc });
   }
 
-  /** Classificações educativas de referência (adulto geral, sem diagnóstico médico) */
   function faixaIMC(v) {
     if (v == null) return null;
     if (v < 18.5) return { txt: 'Abaixo', tone: 'warn' };
@@ -92,8 +85,7 @@
   function faixaGordura(v, p) {
     if (v == null || v === '') return null;
     const n = Number(v);
-    const fem = /julia/i.test(p || '');
-    if (fem) {
+    if (/julia/i.test(p || '')) {
       if (n < 16) return { txt: 'Baixa', tone: 'info' };
       if (n <= 28) return { txt: 'Saudável', tone: 'ok' };
       if (n <= 33) return { txt: 'Atenção', tone: 'warn' };
@@ -119,36 +111,110 @@
     return { txt: 'Ótima (> 20%)', tone: 'ok' };
   }
 
-  function buildDonutWidget(entries, centerLabel, centerValue) {
-    const valid = entries.filter((e) => e.value > 0).sort((a, b) => b.value - a.value);
-    if (!valid.length) return { el: h('p', { class: 'muted empty-line' }, 'Sem dados suficientes.'), draw: () => {} };
-    const colors = paletteColors();
-    const total = sum(valid, (e) => e.value);
-    const canvas = h('canvas');
-    const stage = h('div', { class: 'donut-stage' },
-      canvas,
-      h('div', { class: 'donut-center' },
-        h('span', { class: 'donut-center-label' }, centerLabel),
-        h('span', { class: 'donut-center-val' }, centerValue || String(total))));
-    const legend = h('div', { class: 'donut-legend' }, valid.map((e, idx) =>
-      h('div', { class: 'donut-row' },
-        h('span', { class: 'dot', style: 'background:' + colors[idx % colors.length] }),
-        h('span', { class: 'donut-row-name', title: e.label }, e.label),
-        h('span', { class: 'donut-row-val' }, e.value + (e.value === 1 ? ' treino' : ' treinos')),
-        h('span', { class: 'donut-row-pct' }, Math.round(e.value / total * 100) + '%'))));
-    const el = h('div', { class: 'donut-layout' }, stage, legend);
-    const draw = () => {
-      chart(canvas, {
-        type: 'doughnut',
-        data: {
-          labels: valid.map((e) => e.label),
-          datasets: [{ data: valid.map((e) => e.value), backgroundColor: valid.map((_, i) => colors[i % colors.length]), hoverOffset: 4 }]
-        },
-        options: { cutout: '68%', plugins: { legend: { display: false } } }
-      });
-    };
-    return { el, draw };
+  /* ==================== CLASSIFICADOR DE MÚSCULOS TREINADOS (HEVY) ==================== */
+  const MUSCLE_ORDER = ['Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Core', 'Cardio'];
+
+  function classificarExercicio(nome) {
+    const n = normStr(nome);
+    if (/cardio|run|corrida|esteira|treadmill|bike|bicicleta|elliptical|rowing|erg|pular corda|jump rope|caminhada|walk/.test(n)) return 'Cardio';
+    if (/crunch|plank|prancha|abdom|sit up|leg raise|hanging|woodchop|pallof|core|dead bug|russian twist|hollow/.test(n)) return 'Core';
+    if (/tricep|pushdown|skullcrusher|frances|corda.*tric|testa|kickback|dip|mergulho|paralela|close grip bench/.test(n)) return 'Tríceps';
+    if (/bicep|rosca|curl|hammer|martelo|scott|preacher|concentration/.test(n)) return 'Bíceps';
+    if (/shoulder|ombro|deltoid|lateral raise|elevacao lateral|elevacao frontal|front raise|overhead press|desenvolvimento|arnold|face pull|rear delt|crucifixo inverso|shrug|encolhimento/.test(n)) return 'Ombros';
+    if (/bench|supino|chest|peito|peitoral|fly|crucifixo|pec deck|voador|push up|flexao|crossover/.test(n)) return 'Peito';
+    if (/pulldown|puxada|pull up|barra fixa|chin up|row|remada|lat |dorsal|deadlift|levantamento terra|serrote|pullover|back extension|hiperextensao|lombar/.test(n)) return 'Costas';
+    if (/squat|agachamento|leg press|lunge|afundo|bulgar|extensora|leg extension|flexora|leg curl|stiff|rdl|romanian|hip thrust|elevacao pelvica|glute|gluteo|calf|panturrilha|adutor|abdutor|hack|goblet|step up/.test(n)) return 'Pernas';
+    return 'Outros';
   }
+
+  /** Calcula séries por grupo muscular para uma lista de treinos (usa exercícios reais se existirem; senão estima pelo split) */
+  function agregarMusculos(treinos) {
+    const counts = {};
+    let usandoReais = 0, usandoEst = 0;
+    treinos.forEach((t) => {
+      if (Array.isArray(t.detalhes) && t.detalhes.length) {
+        usandoReais++;
+        t.detalhes.forEach((ex) => {
+          const g = classificarExercicio(ex.n || ex.nome || '');
+          counts[g] = (counts[g] || 0) + (Number(ex.s) || 0);
+        });
+      } else {
+        usandoEst++;
+        const s = Number(t.series) || 0;
+        const tit = normStr(t.titulo || '');
+        if (!s) return;
+        const add = (g, frac) => { counts[g] = (counts[g] || 0) + s * frac; };
+        if (/push|\b(a)\b/.test(tit) && !/full/.test(tit)) { add('Peito', 0.45); add('Ombros', 0.3); add('Tríceps', 0.25); }
+        else if (/pull|\b(b)\b/.test(tit) && !/full/.test(tit)) { add('Costas', 0.55); add('Bíceps', 0.3); add('Ombros', 0.15); }
+        else if (/leg|perna|\b(c)\b/.test(tit)) { add('Pernas', 0.85); add('Core', 0.15); }
+        else if (/upper/.test(tit)) { add('Peito', 0.25); add('Costas', 0.25); add('Ombros', 0.2); add('Bíceps', 0.15); add('Tríceps', 0.15); }
+        else if (/lower/.test(tit)) { add('Pernas', 0.85); add('Core', 0.15); }
+        else if (/core|cardio|\b(d)\b/.test(tit)) { add('Core', 0.55); add('Cardio', 0.45); }
+        else if (/full/.test(tit)) { add('Pernas', 0.28); add('Costas', 0.22); add('Peito', 0.2); add('Ombros', 0.12); add('Bíceps', 0.09); add('Tríceps', 0.09); }
+        else { add('Outros', 1); }
+      }
+    });
+    const entries = Object.entries(counts)
+      .map(([label, val]) => ({ label, val: Math.round(val) }))
+      .filter((e) => e.val > 0)
+      .sort((a, b) => b.val - a.val);
+    return { entries, usandoReais, usandoEst };
+  }
+
+  function drawMuscleChart(canvas, entries) {
+    if (!entries.length) return;
+    const colors = paletteColors();
+    const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
+    chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: entries.map((e) => e.label),
+        datasets: [{
+          label: 'Séries',
+          data: entries.map((e) => e.val),
+          backgroundColor: entries.map((_, i) => colors[i % colors.length]),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, ticks: { color: muted } },
+          y: { ticks: { color: muted } }
+        }
+      }
+    });
+  }
+
+  const weekKey = (iso) => {
+    const d = new Date(iso + 'T12:00:00');
+    const day = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - day);
+    return d.toISOString().slice(0, 10);
+  };
+
+  function calcStreakSemanas(T) {
+    if (!T.length) return 0;
+    const wks = new Set(T.map((t) => weekKey(t.data)));
+    let cur = weekKey(today());
+    if (!wks.has(cur)) cur = weekKey(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10));
+    let streak = 0;
+    while (wks.has(cur)) {
+      streak++;
+      const dt = new Date(cur + 'T12:00:00');
+      dt.setDate(dt.getDate() - 7);
+      cur = dt.toISOString().slice(0, 10);
+    }
+    return streak;
+  }
+
+  const TABS = [
+    ['balanca', 'Balança'],
+    ['treinos', 'Treinos (mês atual)'],
+    ['historico', 'Histórico'],
+    ['analise', 'Análise']
+  ];
 
   D.boot(async () => {
     view = h('div', { class: 'grid' });
@@ -156,8 +222,8 @@
       h('div', { class: 'page-head' },
         h('div', {},
           h('h1', {}, 'Saúde'),
-          h('p', { class: 'muted' }, 'Bioimpedância completa, histórico e evolução de cargas do Hevy e análise por IA.'))),
-      D.tabs([['balanca', 'Balança'], ['treinos', 'Treinos'], ['analise', 'Análise']], (k) => { current = k; render(); }),
+          h('p', { class: 'muted' }, 'Bioimpedância completa, treinos do mês atual, músculos trabalhados, histórico mensal e análise por IA.'))),
+      D.tabs(TABS, (k) => { current = k; render(); }),
       view);
     mount(view, h('p', { class: 'muted' }, 'Carregando…'));
     const [s, many] = await Promise.all([
@@ -165,17 +231,17 @@
       D.api('listMany', { cols: ['saude_balanca', 'saude_treinos'] })
     ]);
     st = s;
-    data = many.data;
+    data = many.data || {};
     render();
   });
 
   function render() {
     if (!data.saude_balanca) return;
-    ({ balanca: renderBalanca, treinos: renderTreinos, analise: renderAnalise })[current]();
+    ({ balanca: renderBalanca, treinos: renderTreinos, historico: renderHistorico, analise: renderAnalise })[current]();
   }
   document.addEventListener('themechange', () => render());
 
-  /* ==================== 1. BALANÇA (BIOIMPEDÂNCIA) ==================== */
+  /* ==================== 1. BALANÇA (BIOIMPEDÂNCIA + META MME) ==================== */
   function renderBalanca() {
     const pessoas = listaPessoas();
     const switcher = h('div', { class: 'row' },
@@ -194,6 +260,7 @@
     const sa = st.saude || {};
     const metaPeso = pessoa === 'Vinicius' ? Number(sa.metaPeso) || 0 : 0;
     const metaGord = pessoa === 'Vinicius' ? Number(sa.metaGordura) || 0 : 0;
+    const metaMme = pessoa === 'Vinicius' ? Number(sa.metaMme) || 0 : 0;
 
     const c1 = chartBox(260), c2 = chartBox(260);
     const fGord = last ? faixaGordura(last.gordura, pessoa) : null;
@@ -202,7 +269,6 @@
     const fAgua = last ? faixaAgua(last.agua) : null;
     const fProt = last ? faixaProteina(last.proteina) : null;
 
-    // Composição visual da última medição
     let raioX = null;
     if (last) {
       const peso = Number(last.peso) || 0;
@@ -241,7 +307,7 @@
           kvBox('IMC', fmt1(last._imc), last.altura || sa.altura ? 'altura ' + (last.altura || sa.altura) + ' cm' : 'informe altura em Análise', fImc),
           kvBox('Massa gorda', last._gorduraKg != null ? fmt1(last._gorduraKg) + ' kg' : '—', last.gordura != null ? fmt1(last.gordura) + '% do peso' + (last.gorduraSubcutanea ? ' · subcutânea ' + fmt1(last.gorduraSubcutanea) + '%' : '') : ''),
           kvBox('Massa livre de gordura', last._massaMagra != null ? fmt1(last._massaMagra) + ' kg' : '—', last.massaMuscular ? 'massa muscular total: ' + fmt1(last.massaMuscular) + ' kg' : 'peso menos gordura'),
-          kvBox('Músculo esquelético', last.mme != null ? fmt1(last.mme) + ' kg' : '—', last._mmePct != null ? fmt1(last._mmePct) + '% do peso corporal' : ''),
+          kvBox('Músculo esquelético', last.mme != null ? fmt1(last.mme) + ' kg' : '—', (last._mmePct != null ? fmt1(last._mmePct) + '% do peso' : '') + (metaMme ? ' · meta ' + fmt1(metaMme) + ' kg' : '')),
           kvBox('Água corporal', last.agua != null ? fmt1(last.agua) + '%' : '—', prev ? deltaStr(last.agua, prev.agua, ' p.p. vs anterior') : '', fAgua),
           kvBox('Proteína', last.proteina != null ? fmt1(last.proteina) + '%' : '—', prev ? deltaStr(last.proteina, prev.proteina, ' p.p. vs anterior') : '', fProt),
           kvBox('Metabolismo basal (TMB)', last.metabolismo != null ? Math.round(last.metabolismo).toLocaleString('pt-BR') + ' kcal' : '—', 'gasto calórico em repouso/dia'),
@@ -263,9 +329,9 @@
         kpi('Gordura corporal', last && last.gordura != null ? fmt1(last.gordura) + '%' : '—',
           (last && last._gorduraKg != null ? fmt1(last._gorduraKg) + ' kg' : '') + (dGordPrev ? ' · ' + dGordPrev : '') + (metaGord ? ' · meta ' + fmt1(metaGord) + '%' : ''),
           fGord ? fGord.tone : ''),
-        kpi('Músculo esquelético', last && last.mme != null ? fmt1(last.mme) + ' kg' : '—',
-          (last && last._mmePct != null ? fmt1(last._mmePct) + '%' : '') + (dMmePrev ? ' · ' + dMmePrev : ''),
-          last && prev && deltaNum(last.mme, prev.mme) >= 0 ? 'ok' : ''),
+        kpi('Músculo esquelético (MME)', last && last.mme != null ? fmt1(last.mme) + ' kg' : '—',
+          (last && last._mmePct != null ? fmt1(last._mmePct) + '%' : '') + (dMmePrev ? ' · ' + dMmePrev : '') + (metaMme ? ' · meta ' + fmt1(metaMme) + ' kg' : ''),
+          metaMme && last && last.mme >= metaMme ? 'ok' : (last && prev && deltaNum(last.mme, prev.mme) >= 0 ? 'ok' : '')),
         kpi('Gordura visceral', last && last.visceral != null ? fmt1(last.visceral) : '—',
           (fVisc ? fVisc.txt : '') + (last ? ' · ' + fmtDate(last.data) : ''),
           fVisc ? fVisc.tone : '')),
@@ -297,15 +363,14 @@
       chart(c1.querySelector('canvas'), { type: 'line', data: { labels, datasets: ds1 } });
 
       const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
+      const ds2 = [
+        { label: 'Gordura (%)', data: B.map((b) => b.gordura ?? null), yAxisID: 'y', spanGaps: true },
+        { label: 'Músculo esquelético (kg)', data: B.map((b) => b.mme ?? null), yAxisID: 'y1', spanGaps: true }
+      ];
+      if (metaMme) ds2.push({ label: 'Meta MME', data: B.map(() => metaMme), yAxisID: 'y1', pointRadius: 0, borderDash: [4, 4] });
       chart(c2.querySelector('canvas'), {
         type: 'line',
-        data: {
-          labels,
-          datasets: [
-            { label: 'Gordura (%)', data: B.map((b) => b.gordura ?? null), yAxisID: 'y', spanGaps: true },
-            { label: 'Músculo esquelético (kg)', data: B.map((b) => b.mme ?? null), yAxisID: 'y1', spanGaps: true }
-          ]
-        },
+        data: { labels, datasets: ds2 },
         options: {
           scales: {
             y: { position: 'left', title: { display: true, text: 'Gordura %', color: muted } },
@@ -321,12 +386,7 @@
     const ser = pessoas.map((p) => ({ p, B: sorted(p).map(enrichBal) }));
     const datas = Array.from(new Set(ser.flatMap((x) => x.B.map((b) => b.data)))).sort();
     const linha = (B, key) => datas.map((d) => { const b = B.find((x) => x.data === d); return b && b[key] !== '' && b[key] != null ? Number(b[key]) : null; });
-    const boxes = [
-      ['peso', 'Peso (kg)'],
-      ['gordura', 'Gordura corporal (%)'],
-      ['mme', 'Músculo esquelético (kg)'],
-      ['visceral', 'Gordura visceral']
-    ].map(([k, t]) => ({ k, t, box: chartBox(220) }));
+    const boxes = [['peso', 'Peso (kg)'], ['gordura', 'Gordura corporal (%)'], ['mme', 'Músculo esquelético (kg)'], ['visceral', 'Gordura visceral']].map(([k, t]) => ({ k, t, box: chartBox(220) }));
     const ultimo = (B) => B[B.length - 1] || {};
     const primeiro = (B) => B[0] || {};
 
@@ -348,8 +408,7 @@
         dg: deltaStr(ultimo(B).gordura, primeiro(B).gordura, ' p.p.') || '—',
         mme: ultimo(B).mme != null ? fmt1(ultimo(B).mme) + ' kg' : '—'
       })))),
-      h('div', { class: 'grid g2' }, boxes.map((b) => section(b.t, null, b.box))),
-      h('p', { class: 'muted small' }, 'Os Δ contam da primeira à última medição de cada pessoa.'));
+      h('div', { class: 'grid g2' }, boxes.map((b) => section(b.t, null, b.box))));
 
     boxes.forEach((b) => chart(b.box.querySelector('canvas'), {
       type: 'line',
@@ -377,7 +436,7 @@
         { name: 'agua', label: 'Água corporal (%)', type: 'number', value: row.agua },
         { name: 'proteina', label: 'Proteína (%)', type: 'number', value: row.proteina },
         { name: 'ossos', label: 'Massa óssea (kg)', type: 'number', value: row.ossos },
-        { name: 'imc', label: 'IMC', type: 'number', value: row.imc, hint: 'Se vazio, calcula automaticamente pela altura.' },
+        { name: 'imc', label: 'IMC', type: 'number', value: row.imc, hint: 'Se vazio, calcula pela altura.' },
         { name: 'metabolismo', label: 'Metabolismo basal — TMB (kcal)', type: 'number', value: row.metabolismo },
         { name: 'idadeMetabolica', label: 'Idade metabólica (anos)', type: 'number', value: row.idadeMetabolica },
         { name: 'foto', label: row.fotoId ? 'Trocar foto da balança' : 'Foto / print da balança (opcional)', type: 'file', accept: 'image/*', full: true, hint: 'Salvo em 05_Pessoal/Registros/Balanca.' },
@@ -385,23 +444,13 @@
       ],
       onSubmit: async (v) => {
         const out = Object.assign({}, row, v);
-        delete out.foto;
-        delete out._gorduraKg; delete out._massaMagra; delete out._mmePct; delete out._imc;
-        // Preenche derivados automaticamente quando em branco
+        delete out.foto; delete out._gorduraKg; delete out._massaMagra; delete out._mmePct; delete out._imc;
         const p = Number(out.peso) || 0;
-        if ((out.gorduraKg === '' || out.gorduraKg == null) && p > 0 && out.gordura !== '' && out.gordura != null) {
-          out.gorduraKg = Math.round(p * Number(out.gordura)) / 100;
-        }
-        if ((out.mmePct === '' || out.mmePct == null) && p > 0 && out.mme !== '' && out.mme != null) {
-          out.mmePct = Math.round((Number(out.mme) / p) * 1000) / 10;
-        }
+        if ((out.gorduraKg === '' || out.gorduraKg == null) && p > 0 && out.gordura !== '' && out.gordura != null) out.gorduraKg = Math.round(p * Number(out.gordura)) / 100;
+        if ((out.mmePct === '' || out.mmePct == null) && p > 0 && out.mme !== '' && out.mme != null) out.mmePct = Math.round((Number(out.mme) / p) * 1000) / 10;
         const alt = Number(out.altura) || (out.pessoa === 'Vinicius' ? Number((st.saude || {}).altura) : 0);
-        if ((out.imc === '' || out.imc == null) && p > 0 && alt > 0) {
-          out.imc = Math.round((p / Math.pow(alt / 100, 2)) * 10) / 10;
-        }
-        if (v.foto) {
-          out.fotoId = (await D.upload('balanca', v.foto, { name: 'balanca_' + (v.pessoa || 'Vinicius').toLowerCase() + '_' + v.data + '.jpg' })).id;
-        }
+        if ((out.imc === '' || out.imc == null) && p > 0 && alt > 0) out.imc = Math.round((p / Math.pow(alt / 100, 2)) * 10) / 10;
+        if (v.foto) out.fotoId = (await D.upload('balanca', v.foto, { name: 'balanca_' + (v.pessoa || 'Vinicius').toLowerCase() + '_' + v.data + '.jpg' })).id;
         upsert('saude_balanca', await S.bal.save(out));
         toast('Medição salva.');
         render();
@@ -410,69 +459,139 @@
     });
   }
 
-  /* ==================== 2. TREINOS (HEVY) ==================== */
-  const weekKey = (iso) => {
-    const d = new Date(iso + 'T12:00:00');
-    const day = (d.getDay() + 6) % 7;
-    d.setDate(d.getDate() - day);
-    return d.toISOString().slice(0, 10);
-  };
+  /* ==================== 2. TREINOS (SOMENTE MÊS ATUAL + MÚSCULOS TREINADOS) ==================== */
+  function renderTreinos() {
+    const mesAtual = ym(today());
+    const allT = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const T = allT.filter((t) => ym(t.data) === mesAtual);
+    const metaSem = Number((st.saude || {}).metaTreinosSem) || 3;
+    const streak = calcStreakSemanas(allT);
 
-  function calcStreakSemanas(T) {
-    if (!T.length) return 0;
-    const wks = new Set(T.map((t) => weekKey(t.data)));
-    let cur = weekKey(today());
-    // Se ainda não treinou nesta semana, começa conferindo a semana passada
-    if (!wks.has(cur)) cur = weekKey(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10));
-    let streak = 0;
-    while (wks.has(cur)) {
-      streak++;
-      const dt = new Date(cur + 'T12:00:00');
-      dt.setDate(dt.getDate() - 7);
-      cur = dt.toISOString().slice(0, 10);
+    const seriesMes = sum(T, (t) => t.series);
+    const volMes = sum(T, (t) => t.volume);
+    const durMes = sum(T, (t) => t.duracaoMin);
+    const musc = agregarMusculos(T);
+
+    const cMusc = chartBox(260);
+    const cSess = chartBox(260);
+
+    mount(view,
+      h('div', { class: 'summary-strip' },
+        h('span', { class: 'summary-chip' }, 'Mês exibido: ', h('b', {}, monthLabel(mesAtual)), ' (somente treinos deste mês)'),
+        h('span', { class: 'summary-chip' }, 'Sequência geral: ', h('b', {}, streak + (streak === 1 ? ' semana' : ' semanas'))),
+        h('span', { class: 'spacer' }),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editTreino() }, '+ Manual'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: importarHevy }, 'Importar CSV'),
+        h('button', { class: 'btn sm', type: 'button', onclick: (e) => busy(e.target, sincronizar) }, 'Sincronizar com Hevy')),
+      h('div', { class: 'grid g4' },
+        kpi('Treinos em ' + monthLabel(mesAtual), String(T.length), 'meta: ~' + Math.round(metaSem * 4) + '/mês (' + metaSem + '/sem.)', T.length >= metaSem * 4 ? 'ok' : 'accent'),
+        kpi('Séries no mês', String(seriesMes), T.length ? 'média ' + Math.round(seriesMes / T.length) + ' séries/treino' : 'nenhum treino ainda'),
+        kpi('Volume no mês', Math.round(volMes).toLocaleString('pt-BR') + ' kg', durMes ? Math.round(durMes / 60 * 10) / 10 + 'h totais na academia' : 'soma carga × reps'),
+        kpi('Último treino', T[0] ? fmtDate(T[0].data) : '—', T[0] ? T[0].titulo + (T[0].duracaoMin ? ' · ' + T[0].duracaoMin + ' min' : '') : 'sem treinos neste mês')),
+      T.length ? h('div', { class: 'grid g2' },
+        section('Músculos treinados em ' + monthLabel(mesAtual) + ' (séries)', [
+          musc.usandoEst > 0 && !musc.usandoReais ? h('span', { class: 'tag warn' }, 'estimado pelo split') : h('span', { class: 'tag ok' }, 'exercícios Hevy')
+        ],
+          cMusc,
+          musc.usandoEst > 0 && !musc.usandoReais
+            ? h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'Clique em "Sincronizar com Hevy" (com o backend atualizado) para contar exatamente as séries de cada exercício.')
+            : null),
+        section('Volume por sessão (' + monthLabel(mesAtual) + ')', null, cSess)) : null,
+      section('Sessões de ' + monthLabel(mesAtual), [h('span', { class: 'tag' }, T.length + (T.length === 1 ? ' sessão' : ' sessões'))],
+        table([
+          { key: 'data', label: 'Data', fmt: fmtDate },
+          { key: 'titulo', label: 'Treino', render: (r) => h('div', {},
+            h('b', {}, r.titulo || 'Treino'),
+            r.detalhes && r.detalhes.length
+              ? h('span', { class: 'sub-cell' }, r.detalhes.slice(0, 4).map((e) => (e.n || e.nome) + (e.max ? ' (' + fmt1(e.max) + 'kg)' : '')).join(' · ') + (r.detalhes.length > 4 ? ' …' : ''))
+              : null) },
+          { key: 'exercicios', label: 'Exercícios', align: 'right' },
+          { key: 'series', label: 'Séries', align: 'right' },
+          { key: 'volume', label: 'Volume', align: 'right', fmt: (v) => v ? Math.round(v).toLocaleString('pt-BR') + ' kg' : '—' },
+          { key: 'duracaoMin', label: 'Duração', align: 'right', fmt: (v) => (v ? v + ' min' : '—') }
+        ], T, { onEdit: editTreino, empty: 'Nenhum treino registrado ainda em ' + monthLabel(mesAtual) + '. Meses anteriores ficam na aba Histórico.' })));
+
+    if (T.length) {
+      drawMuscleChart(cMusc.querySelector('canvas'), musc.entries);
+      const crono = T.slice().reverse();
+      chart(cSess.querySelector('canvas'), {
+        type: 'bar',
+        data: {
+          labels: crono.map((t) => fmtDate(t.data).slice(0, 5) + ' · ' + (t.titulo || '').slice(0, 12)),
+          datasets: [{ label: 'Volume (kg)', data: crono.map((t) => Math.round(t.volume || 0)), borderRadius: 6 }]
+        },
+        options: { plugins: { legend: { display: false } } }
+      });
     }
-    return streak;
   }
 
-  function renderTreinos() {
-    const T = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
-    const hoje = today();
-    const d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-    const weeks = Array.from({ length: 12 }, (_, i) => weekKey(new Date(Date.now() - (11 - i) * 7 * 864e5).toISOString().slice(0, 10)));
-    const vol = weeks.map((w) => sum(T.filter((t) => weekKey(t.data) === w), (t) => t.volume));
-    const freq = weeks.map((w) => T.filter((t) => weekKey(t.data) === w).length);
-    const streak = calcStreakSemanas(T);
-    const metaSem = Number((st.saude || {}).metaTreinosSem) || 3;
-    const tr30 = T.filter((t) => t.data >= d30 && t.data <= hoje).length;
-    const mediaSem = sum(freq) / 12;
-
-    // Distribuição por split/título
-    const porSplit = {};
-    T.forEach((t) => {
-      const k = String(t.titulo || 'Outro').trim();
-      porSplit[k] = (porSplit[k] || 0) + 1;
+  /* ==================== 3. HISTÓRICO (EVOLUÇÃO POR MÊS CLICÁVEL + PRs) ==================== */
+  function renderHistorico() {
+    const allT = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const mesesMap = {};
+    allT.forEach((t) => {
+      const m = ym(t.data);
+      if (!m) return;
+      (mesesMap[m] = mesesMap[m] || []).push(t);
     });
-    const donutSplit = buildDonutWidget(
-      Object.entries(porSplit).map(([label, value]) => ({ label, value })).slice(0, 8),
-      'Total',
-      T.length + ' treinos'
-    );
+    const meses = Object.keys(mesesMap).sort().reverse();
+    const mesesCrono = meses.slice(0, 12).reverse();
 
-    // Exercícios detalhados (quando hevySync atualizado ou CSV importado salvou `detalhes`)
+    const resumoMeses = meses.map((m) => {
+      const list = mesesMap[m];
+      const musc = agregarMusculos(list);
+      const durs = list.map((x) => Number(x.duracaoMin) || 0).filter((v) => v > 0);
+      return {
+        mes: m,
+        treinos: list.length,
+        series: sum(list, (x) => x.series),
+        volume: Math.round(sum(list, (x) => x.volume)),
+        durMedia: durs.length ? Math.round(sum(durs) / durs.length) : 0,
+        topMusc: musc.entries[0] ? musc.entries[0].label + ' (' + musc.entries[0].val + 's)' : '—'
+      };
+    });
+
+    // Painel detalhado do mês clicado
+    let detalheMesEl = null;
+    const cDetMusc = chartBox(240);
+    let detMuscEntries = [];
+    if (histMesAberto && mesesMap[histMesAberto]) {
+      const listM = mesesMap[histMesAberto];
+      const mInfo = agregarMusculos(listM);
+      detMuscEntries = mInfo.entries;
+      detalheMesEl = section('Detalhes de ' + monthLabel(histMesAberto), [
+        h('span', { class: 'tag info' }, listM.length + ' treinos · ' + sum(listM, (x) => x.series) + ' séries · ' + Math.round(sum(listM, (x) => x.volume)).toLocaleString('pt-BR') + ' kg'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { histMesAberto = null; renderHistorico(); } }, '✕ Fechar mês')
+      ],
+        h('div', { class: 'grid g2' },
+          h('div', {},
+            h('div', { class: 'split-heading' }, h('h3', {}, 'Músculos treinados em ' + monthLabel(histMesAberto))),
+            detMuscEntries.length ? cDetMusc : h('p', { class: 'muted small' }, 'Sem dados de séries.')),
+          h('div', {},
+            h('div', { class: 'split-heading' }, h('h3', {}, 'Sessões do mês')),
+            table([
+              { key: 'data', label: 'Data', fmt: fmtDate },
+              { key: 'titulo', label: 'Treino' },
+              { key: 'series', label: 'Séries', align: 'right' },
+              { key: 'volume', label: 'Volume', align: 'right', fmt: (v) => v ? Math.round(v).toLocaleString('pt-BR') + ' kg' : '—' }
+            ], listM, { onEdit: editTreino }))));
+    }
+
+    // Evolução de cargas (PRs por exercício ao longo de todo o histórico)
     const exMap = {};
-    T.slice().reverse().forEach((t) => {
+    allT.slice().reverse().forEach((t) => {
       (t.detalhes || []).forEach((ex) => {
         const nome = String(ex.n || ex.nome || '').trim();
         if (!nome) return;
         if (!exMap[nome]) exMap[nome] = [];
-        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0, s: Number(ex.s) || 0, vol: Number(ex.vol) || 0 });
+        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0, s: Number(ex.s) || 0 });
       });
     });
     const exNames = Object.keys(exMap).sort((a, b) => exMap[b].length - exMap[a].length);
     if (exNames.length && (!exSelecionado || !exMap[exSelecionado])) exSelecionado = exNames[0];
 
-    const cVol = chartBox(250);
-    const cEx = chartBox(240);
+    const cEvol = chartBox(250);
+    const cEx = chartBox(230);
 
     let exCard = null;
     if (exNames.length) {
@@ -481,8 +600,8 @@
       const prRm = Math.max(...pts.map((p) => p.rm), 0);
       const firstPt = pts[0], lastPt = pts[pts.length - 1];
       const deltaCarga = firstPt && lastPt ? lastPt.max - firstPt.max : 0;
-      exCard = section('Evolução de carga por exercício (Hevy)', [
-        h('select', { onchange: (e) => { exSelecionado = e.target.value; render(); } },
+      exCard = section('Evolução de carga por exercício (PRs históricos)', [
+        h('select', { onchange: (e) => { exSelecionado = e.target.value; renderHistorico(); } },
           exNames.map((n) => h('option', { value: n, selected: n === exSelecionado }, n + ' (' + exMap[n].length + '×)')))
       ],
         h('div', { class: 'kv-grid', style: 'margin-bottom:14px' },
@@ -491,81 +610,50 @@
           h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Última carga'), h('div', { class: 'v' }, lastPt && lastPt.max ? fmt1(lastPt.max) + ' kg' : '—'), h('div', { class: 'sub-cell' }, lastPt ? fmtDate(lastPt.data) : '')),
           h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Progressão'), h('div', { class: 'v', style: 'color:' + (deltaCarga >= 0 ? 'var(--ok)' : 'var(--warn)') }, (deltaCarga > 0 ? '+' : '') + fmt1(deltaCarga) + ' kg'), h('div', { class: 'sub-cell' }, pts.length + ' sessões'))),
         cEx);
-    } else {
-      exCard = h('div', { class: 'banner' },
-        h('b', {}, 'Evolução de cargas (PRs) pronta para ativar: '),
-        'seus ', String(T.length), ' treinos já estão sincronizados no total de séries/volume. Atualize a função ', h('code', {}, 'hevySync_'),
-        ' no Apps Script (ou importe o CSV do Hevy) e clique em ', h('b', {}, 'Sincronizar com Hevy'), ' para puxar também os exercícios e cargas de cada treino.');
     }
-
-    // Tabela filtrável de sessões
-    const tbodyWrap = h('div');
-    const countLabel = h('span', { class: 'muted small' });
-    function drawSessoes() {
-      const q = normStr(treinoBusca);
-      const list = T.filter((t) => {
-        if (!q) return true;
-        const exTxt = (t.detalhes || []).map((e) => e.n || e.nome || '').join(' ');
-        return normStr((t.titulo || '') + ' ' + fmtDate(t.data) + ' ' + exTxt).includes(q);
-      });
-      countLabel.textContent = list.length + ' de ' + T.length + ' sessões';
-      mount(tbodyWrap, table([
-        { key: 'data', label: 'Data', fmt: fmtDate },
-        { key: 'titulo', label: 'Treino', render: (r) => h('div', {},
-          h('b', {}, r.titulo || 'Treino'),
-          r.detalhes && r.detalhes.length
-            ? h('span', { class: 'sub-cell' }, r.detalhes.slice(0, 4).map((e) => (e.n || e.nome) + (e.max ? ' (' + fmt1(e.max) + 'kg)' : '')).join(' · ') + (r.detalhes.length > 4 ? ' …' : ''))
-            : null) },
-        { key: 'exercicios', label: 'Exercícios', align: 'right' },
-        { key: 'series', label: 'Séries', align: 'right' },
-        { key: 'volume', label: 'Volume', align: 'right', fmt: (v) => v ? Math.round(v).toLocaleString('pt-BR') + ' kg' : '—' },
-        { key: 'duracaoMin', label: 'Duração', align: 'right', fmt: (v) => (v ? v + ' min' : '—') }
-      ], list.slice(0, 80), { onEdit: editTreino, empty: 'Nenhum treino encontrado.' }));
-    }
-
-    const filterBar = h('div', { class: 'filter-bar' },
-      h('input', { type: 'search', placeholder: 'Buscar treino, data ou exercício…', value: treinoBusca, oninput: (e) => { treinoBusca = e.target.value; drawSessoes(); } }),
-      h('span', { class: 'spacer' }),
-      countLabel);
 
     mount(view,
-      h('div', { class: 'grid g4' },
-        kpi('Treinos (30 dias)', String(tr30), 'total registrado: ' + T.length + ' treinos', tr30 >= metaSem * 4 ? 'ok' : 'accent'),
-        kpi('Média por semana', mediaSem.toLocaleString('pt-BR', { maximumFractionDigits: 1 }), 'últimas 12 sem. · sequência: ' + streak + (streak === 1 ? ' sem.' : ' sem.'), mediaSem >= metaSem ? 'ok' : 'warn'),
-        kpi('Volume desta semana', Math.round(vol[11]).toLocaleString('pt-BR') + ' kg', 'semana anterior: ' + Math.round(vol[10]).toLocaleString('pt-BR') + ' kg'),
-        kpi('Último treino', T[0] ? fmtDate(T[0].data) : '—', T[0] ? T[0].titulo + (T[0].duracaoMin ? ' · ' + T[0].duracaoMin + ' min' : '') : '')),
-      h('div', { class: 'grid g2' },
-        section('Volume e frequência semanal (12 sem.)', null, cVol),
-        section('Distribuição de treinos', null, donutSplit.el)),
-      exCard,
-      section('Sessões registradas', [
-        h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editTreino() }, '+ Manual'),
-        h('button', { class: 'btn ghost sm', type: 'button', onclick: importarHevy }, 'Importar CSV'),
-        h('button', { class: 'btn sm', type: 'button', onclick: (e) => busy(e.target, sincronizar) }, 'Sincronizar com Hevy')],
-        h('p', { class: 'muted small', style: 'margin-top:0' }, 'Sincronização automática diária às 6h via API do Hevy (Hevy Pro). Clique em Sincronizar para atualizar agora.'),
-        filterBar,
-        tbodyWrap));
+      detalheMesEl,
+      mesesCrono.length ? section('Evolução mensal (volume × quantidade de treinos)', [h('span', { class: 'tag' }, allT.length + ' treinos no total')], cEvol) : null,
+      section('Histórico por mês (clique em um mês para abrir os detalhes)', null,
+        table([
+          { key: 'mes', label: 'Mês', render: (r) => h('b', {}, monthLabel(r.mes)) },
+          { key: 'treinos', label: 'Treinos', align: 'right' },
+          { key: 'series', label: 'Séries', align: 'right' },
+          { key: 'volume', label: 'Volume total', align: 'right', fmt: (v) => v.toLocaleString('pt-BR') + ' kg' },
+          { key: 'durMedia', label: 'Duração média', align: 'right', fmt: (v) => (v ? v + ' min' : '—') },
+          { key: 'topMusc', label: 'Músculo destaque', render: (r) => h('span', { class: 'tag info' }, r.topMusc) },
+          { key: 'abrir', label: '', align: 'right', render: (r) => h('button', {
+            class: 'btn sm ' + (histMesAberto === r.mes ? '' : 'ghost'),
+            type: 'button',
+            onclick: () => { histMesAberto = (histMesAberto === r.mes ? null : r.mes); renderHistorico(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+          }, histMesAberto === r.mes ? 'Aberto' : 'Abrir mês →') }
+        ], resumoMeses, { empty: 'Nenhum treino registrado ainda.' })),
+      exCard);
 
-    drawSessoes();
-    donutSplit.draw();
+    if (detalheMesEl && detMuscEntries.length) {
+      drawMuscleChart(cDetMusc.querySelector('canvas'), detMuscEntries);
+    }
 
-    const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
-    chart(cVol.querySelector('canvas'), {
-      type: 'bar',
-      data: {
-        labels: weeks.map(fmtDate),
-        datasets: [
-          { label: 'Volume (kg)', data: vol, yAxisID: 'y', borderRadius: 5 },
-          { label: 'Treinos/sem.', data: freq, type: 'line', yAxisID: 'y1', tension: 0.25 }
-        ]
-      },
-      options: {
-        scales: {
-          y: { position: 'left', title: { display: true, text: 'Volume (kg)', color: muted } },
-          y1: { position: 'right', beginAtZero: true, suggestedMax: 5, grid: { drawOnChartArea: false }, ticks: { stepSize: 1, color: muted }, title: { display: true, text: 'Treinos', color: muted } }
+    if (mesesCrono.length) {
+      const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
+      chart(cEvol.querySelector('canvas'), {
+        type: 'bar',
+        data: {
+          labels: mesesCrono.map(monthLabel),
+          datasets: [
+            { label: 'Volume (kg)', data: mesesCrono.map((m) => Math.round(sum(mesesMap[m], (x) => x.volume))), yAxisID: 'y', borderRadius: 6 },
+            { label: 'Treinos/mês', data: mesesCrono.map((m) => mesesMap[m].length), type: 'line', yAxisID: 'y1', tension: 0.25 }
+          ]
+        },
+        options: {
+          scales: {
+            y: { position: 'left', title: { display: true, text: 'Volume (kg)', color: muted } },
+            y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { stepSize: 2, color: muted }, title: { display: true, text: 'Treinos', color: muted } }
+          }
         }
-      }
-    });
+      });
+    }
 
     if (exNames.length && exMap[exSelecionado]) {
       const pts = exMap[exSelecionado];
@@ -658,41 +746,24 @@
           const reps = parseFloat(c[ix('reps')]) || 0;
           const rm = kg > 0 ? (reps <= 1 ? kg : kg * (1 + Math.min(reps, 15) / 30)) : 0;
           const e = s.exMap[exName] || (s.exMap[exName] = { n: exName, s: 0, max: 0, rm: 0, vol: 0 });
-          e.s += 1;
-          if (kg > e.max) e.max = kg;
-          if (rm > e.rm) e.rm = rm;
-          e.vol += kg * reps;
-          s.series += 1;
-          s.volume += kg * reps;
+          e.s += 1; if (kg > e.max) e.max = kg; if (rm > e.rm) e.rm = rm; e.vol += kg * reps;
+          s.series += 1; s.volume += kg * reps;
         });
 
         const existing = data.saude_treinos || [];
         const byChave = {}, byDataTit = {};
-        existing.forEach((t) => {
-          if (t.chave) byChave[t.chave] = t;
-          byDataTit[t.data + '|' + String(t.titulo || '').toLowerCase()] = t;
-        });
-
+        existing.forEach((t) => { if (t.chave) byChave[t.chave] = t; byDataTit[t.data + '|' + String(t.titulo || '').toLowerCase()] = t; });
         const toSave = [];
         let novos = 0, atualizados = 0;
         Object.values(sessions).forEach((s) => {
           if (!s.data) return;
-          const detalhes = Object.values(s.exMap).map((e) => ({
-            n: e.n, s: e.s, max: Math.round(e.max * 10) / 10, rm: Math.round(e.rm * 10) / 10, vol: Math.round(e.vol)
-          }));
+          const detalhes = Object.values(s.exMap).map((e) => ({ n: e.n, s: e.s, max: Math.round(e.max * 10) / 10, rm: Math.round(e.rm * 10) / 10, vol: Math.round(e.vol) }));
           const prev = byChave[s.chave] || byDataTit[s.data + '|' + String(s.titulo || '').toLowerCase()];
           if (prev) {
-            if (!prev.detalhes || !prev.detalhes.length) {
-              toSave.push(Object.assign({}, prev, { detalhes }));
-              atualizados++;
-            }
+            if (!prev.detalhes || !prev.detalhes.length) { toSave.push(Object.assign({}, prev, { detalhes })); atualizados++; }
             return;
           }
-          toSave.push({
-            data: s.data, titulo: s.titulo, exercicios: detalhes.length,
-            series: s.series, volume: Math.round(s.volume), duracaoMin: s.duracaoMin,
-            chave: s.chave, detalhes
-          });
+          toSave.push({ data: s.data, titulo: s.titulo, exercicios: detalhes.length, series: s.series, volume: Math.round(s.volume), duracaoMin: s.duracaoMin, chave: s.chave, detalhes });
           novos++;
         });
         if (toSave.length) (await S.tre.saveMany(toSave)).forEach((r) => upsert('saude_treinos', r));
@@ -702,7 +773,7 @@
     });
   }
 
-  /* ==================== 3. ANÁLISE ==================== */
+  /* ==================== 4. ANÁLISE (METAS C/ MME + IA) ==================== */
   function renderAnalise() {
     const sa = st.saude || {};
     const B = sorted('Vinicius').map(enrichBal);
@@ -712,26 +783,28 @@
     const trMes = T.filter((t) => t.data >= d30).length;
     const metaSem = Number(sa.metaTreinosSem) || 3;
 
-    const box = h('div', { class: 'ai-box' }, h('p', { class: 'muted' }, 'Usa todos os atributos da bioimpedância (peso, gordura %/kg, subcutânea, MME %/kg, massa muscular/magra, visceral, água %, proteína %, ossos, IMC, TMB, idade metabólica e horário/condição) + histórico e exercícios do Hevy para gerar recomendações detalhadas de treino, calorias/macros e hidratação.'));
+    const box = h('div', { class: 'ai-box' }, h('p', { class: 'muted' }, 'Usa todos os atributos da bioimpedância (incluindo meta de massa muscular/MME) + histórico, músculos treinados e exercícios do Hevy para gerar recomendações de treino, calorias/macros e hidratação.'));
 
     mount(view,
-      section('Metas de saúde', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editMetas }, 'Editar metas')],
-        h('div', { class: 'grid g4' },
-          kpi('Altura', sa.altura ? sa.altura + ' cm' : '—', last && last._imc ? 'IMC atual ' + fmt1(last._imc) : ''),
-          kpi('Meta de peso', sa.metaPeso ? fmt1(sa.metaPeso) + ' kg' : '—', last && sa.metaPeso ? 'atual ' + fmt1(last.peso) + ' kg (' + deltaStr(last.peso, sa.metaPeso, ' kg') + ')' : ''),
-          kpi('Meta de gordura', sa.metaGordura ? fmt1(sa.metaGordura) + '%' : '—', last && sa.metaGordura && last.gordura != null ? 'atual ' + fmt1(last.gordura) + '% (' + deltaStr(last.gordura, sa.metaGordura, ' p.p.') + ')' : ''),
-          kpi('Meta semanal', metaSem + ' treinos/sem.', 'últimos 30d: ' + (trMes / 4.3).toFixed(1).replace('.', ',') + '/sem.', trMes / 4.3 >= metaSem ? 'ok' : 'warn'))),
+      section('Metas de saúde e composição corporal', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editMetas }, 'Editar metas')],
+        h('div', { class: 'kv-grid' },
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Altura'), h('div', { class: 'v' }, sa.altura ? sa.altura + ' cm' : '—'), h('div', { class: 'sub-cell' }, last && last._imc ? 'IMC atual ' + fmt1(last._imc) : '')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de peso'), h('div', { class: 'v' }, sa.metaPeso ? fmt1(sa.metaPeso) + ' kg' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaPeso ? 'atual ' + fmt1(last.peso) + ' kg (' + deltaStr(last.peso, sa.metaPeso, ' kg') + ')' : '')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de gordura'), h('div', { class: 'v' }, sa.metaGordura ? fmt1(sa.metaGordura) + '%' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaGordura && last.gordura != null ? 'atual ' + fmt1(last.gordura) + '% (' + deltaStr(last.gordura, sa.metaGordura, ' p.p.') + ')' : '')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de músculo (MME)'), h('div', { class: 'v' }, sa.metaMme ? fmt1(sa.metaMme) + ' kg' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaMme && last.mme != null ? 'atual ' + fmt1(last.mme) + ' kg (' + deltaStr(last.mme, sa.metaMme, ' kg') + ')' : 'ref. saudável/atlética: 33–35 kg')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta semanal'), h('div', { class: 'v' }, metaSem + ' treinos/sem.'), h('div', { class: 'sub-cell' }, 'últimos 30d: ' + (trMes / 4.3).toFixed(1).replace('.', ',') + '/sem.')))),
       section('Análise por IA', [h('button', { class: 'btn sm', type: 'button', onclick: () => analisar(box) }, 'Gerar análise')], box));
   }
 
   async function editMetas() {
     const sa = st.saude || {};
     await form({
-      title: 'Metas de saúde',
+      title: 'Metas de saúde e composição corporal',
       fields: [
         { name: 'altura', label: 'Altura (cm)', type: 'number', value: sa.altura },
         { name: 'metaPeso', label: 'Meta de peso (kg)', type: 'number', value: sa.metaPeso },
         { name: 'metaGordura', label: 'Meta de gordura (%)', type: 'number', value: sa.metaGordura },
+        { name: 'metaMme', label: 'Meta de músculo esquelético — MME (kg)', type: 'number', value: sa.metaMme, hint: 'Faixa atlética masculina ~44–48% do peso (ex.: 33 a 35 kg).' },
         { name: 'metaTreinosSem', label: 'Meta de treinos por semana', type: 'number', value: sa.metaTreinosSem ?? 3 }
       ],
       onSubmit: async (v) => { st = await D.settings.set('personal', { saude: v }); toast('Metas salvas.'); render(); }
@@ -747,84 +820,59 @@
     const tr30 = TAll.filter((t) => t.data >= d30).length;
     const tr90 = TAll.filter((t) => t.data >= d90).length;
     const streak = calcStreakSemanas(TAll);
+    const musc30 = agregarMusculos(TAll.filter((t) => t.data >= d30));
     const sa = st.saude || {};
 
-    // Resumo de progressão de cargas nos principais exercícios (quando `detalhes` existir)
     const exMap = {};
     TAll.slice().reverse().forEach((t) => {
       (t.detalhes || []).forEach((ex) => {
         const nome = String(ex.n || ex.nome || '').trim();
         if (!nome) return;
         if (!exMap[nome]) exMap[nome] = [];
-        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0, s: Number(ex.s) || 0 });
+        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0 });
       });
     });
-    const topEx = Object.keys(exMap)
-      .sort((a, b) => exMap[b].length - exMap[a].length)
-      .slice(0, 15)
-      .map((n) => {
-        const pts = exMap[n];
-        const ini = pts[0], fim = pts[pts.length - 1];
-        const pr = Math.max(...pts.map((p) => p.max), 0);
-        return n + ' (' + pts.length + '×): ini ' + fmt1(ini.max) + 'kg → atual ' + fmt1(fim.max) + 'kg (PR ' + fmt1(pr) + 'kg, 1RM ' + fmt1(fim.rm) + 'kg)';
-      });
+    const topEx = Object.keys(exMap).sort((a, b) => exMap[b].length - exMap[a].length).slice(0, 15).map((n) => {
+      const pts = exMap[n];
+      const pr = Math.max(...pts.map((p) => p.max), 0);
+      return n + ' (' + pts.length + '×): ini ' + fmt1(pts[0].max) + 'kg → atual ' + fmt1(pts[pts.length - 1].max) + 'kg (PR ' + fmt1(pr) + 'kg)';
+    });
 
     const balLinhas = B.map((b) => [
-      b.data,
-      'peso=' + fmt1(b.peso) + 'kg',
-      'gord=' + fmt1(b.gordura) + '%/' + fmt1(b._gorduraKg) + 'kg',
+      b.data, 'peso=' + fmt1(b.peso) + 'kg', 'gord=' + fmt1(b.gordura) + '%/' + fmt1(b._gorduraKg) + 'kg',
       b.gorduraSubcutanea != null && b.gorduraSubcutanea !== '' ? 'subcut=' + fmt1(b.gorduraSubcutanea) + '%' : null,
-      'MME=' + fmt1(b.mme) + 'kg/' + fmt1(b._mmePct) + '%',
-      b.massaMuscular ? 'muscTotal=' + fmt1(b.massaMuscular) + 'kg' : null,
-      b._massaMagra ? 'massaMagra=' + fmt1(b._massaMagra) + 'kg' : null,
-      'visceral=' + fmt1(b.visceral),
-      'agua=' + fmt1(b.agua) + '%',
-      'proteina=' + fmt1(b.proteina) + '%',
-      'ossos=' + fmt2(b.ossos) + 'kg',
-      'IMC=' + fmt1(b._imc),
-      'TMB=' + fmt1(b.metabolismo) + 'kcal',
-      'idadeMet=' + (b.idadeMetabolica || '—'),
+      'MME=' + fmt1(b.mme) + 'kg/' + fmt1(b._mmePct) + '%', b.massaMuscular ? 'muscTotal=' + fmt1(b.massaMuscular) + 'kg' : null,
+      b._massaMagra ? 'massaMagra=' + fmt1(b._massaMagra) + 'kg' : null, 'visceral=' + fmt1(b.visceral),
+      'agua=' + fmt1(b.agua) + '%', 'proteina=' + fmt1(b.proteina) + '%', 'ossos=' + fmt2(b.ossos) + 'kg',
+      'IMC=' + fmt1(b._imc), 'TMB=' + fmt1(b.metabolismo) + 'kcal', 'idadeMet=' + (b.idadeMetabolica || '—'),
       [b.condicao, b.horario, b.obs].filter(Boolean).join(' ')
     ].filter(Boolean).join(' | ')).join('\n');
 
-    const treinoLinhas = T.map((t) => {
-      const base = [
-        t.data,
-        t.titulo,
-        (t.exercicios || 0) + ' ex',
-        (t.series || 0) + ' séries',
-        Math.round(t.volume || 0) + ' kg',
-        t.duracaoMin ? t.duracaoMin + ' min' : ''
-      ].filter(Boolean).join(' | ');
-      const det = (t.detalhes || []).length
-        ? ' :: ' + t.detalhes.map((e) => (e.n || e.nome) + '(' + e.s + 's, máx ' + fmt1(e.max) + 'kg)').join(', ')
-        : '';
-      return base + det;
-    }).join('\n');
+    const treinoLinhas = T.map((t) => [
+      t.data, t.titulo, (t.exercicios || 0) + ' ex', (t.series || 0) + ' séries', Math.round(t.volume || 0) + ' kg', t.duracaoMin ? t.duracaoMin + ' min' : ''
+    ].filter(Boolean).join(' | ')).join('\n');
 
     const prompt = [
-      'Você é um educador físico e nutricionista esportivo experiente. Responda em português do Brasil, de forma objetiva, técnica mas prática, sem diagnóstico médico e sem inventar números que não estejam nos dados.',
+      'Você é um educador físico e nutricionista esportivo experiente. Responda em português do Brasil, de forma objetiva, técnica mas prática, sem diagnóstico médico e sem inventar números.',
       '',
       'PERFIL E METAS:',
       '- Altura: ' + (sa.altura || '?') + ' cm',
-      '- Meta de peso: ' + (sa.metaPeso || 'não definida') + ' kg | Meta de gordura: ' + (sa.metaGordura || 'não definida') + '% | Meta de treinos: ' + (sa.metaTreinosSem || 3) + '/semana',
-      '- Frequência real Hevy: ' + tr30 + ' treinos nos últimos 30 dias (' + (tr30 / 4.3).toFixed(1) + '/sem), ' + tr90 + ' nos últimos 90 dias (' + (tr90 / 12.8).toFixed(1) + '/sem), sequência atual: ' + streak + ' semanas.',
+      '- Meta de peso: ' + (sa.metaPeso || 'não definida') + ' kg | Meta de gordura: ' + (sa.metaGordura || 'não definida') + '% | Meta de MME: ' + (sa.metaMme || 'não definida') + ' kg | Meta de treinos: ' + (sa.metaTreinosSem || 3) + '/semana',
+      '- Frequência real Hevy: ' + tr30 + ' treinos nos últimos 30d (' + (tr30 / 4.3).toFixed(1) + '/sem), ' + tr90 + ' nos últimos 90d, sequência: ' + streak + ' semanas.',
+      musc30.entries.length ? ('- Séries por grupo muscular (30d): ' + musc30.entries.map((e) => e.label + '=' + e.val).join(', ')) : '',
       '',
-      'BIOIMPEDÂNCIA (ordem cronológica):',
-      balLinhas || 'Sem medições.',
+      'BIOIMPEDÂNCIA:', balLinhas || 'Sem medições.',
       '',
-      'TREINOS RECENTES (Hevy):',
-      treinoLinhas || 'Sem treinos.',
-      topEx.length ? ('\nPROGRESSÃO NOS PRINCIPAIS EXERCÍCIOS:\n' + topEx.join('\n')) : '',
+      'TREINOS RECENTES:', treinoLinhas || 'Sem treinos.',
+      topEx.length ? ('\nPROGRESSÃO DE CARGAS:\n' + topEx.join('\n')) : '',
       '',
-      'ENTREGUE A ANÁLISE ESTRUTURADA EM 5 BLOCOS:',
-      '1. Diagnóstico real da composição corporal: tendência de gordura (kg e %), preservação/ganho de MME e massa magra, visceral, água %, proteína %, TMB e idade metabólica (descontando oscilações de horário/jejum).',
-      '2. Estratégia nutricional avançada (calorias e macros): estime o TDEE a partir da TMB medida + frequência real de treinos; proponha alvo calórico diário, proteína (g/kg e g/dia), carboidratos (dia de treino vs descanso), gorduras, fibras e timing pré/pós-treino alinhados à meta.',
-      '3. Protocolo de hidratação (água): meta diária em litros baseada no peso, no % de água corporal da balança e no tempo de treino; distribuição ao longo do dia, impacto na síntese proteica/performance e na precisão da bioimpedância.',
-      '4. Análise dos treinos (Hevy): consistência, volume semanal, equilíbrio entre splits/grupos musculares e progressão de cargas/PRs (se houver exercícios detalhados).',
-      '5. Plano de ação para as próximas 4 semanas: 4 a 5 ajustes concretos, mensuráveis e priorizados.'
+      'ENTREGUE A ANÁLISE EM 5 BLOCOS:',
+      '1. Diagnóstico real da composição corporal (gordura, MME, massa magra, visceral, água %, proteína %, TMB, idade metabólica).',
+      '2. Estratégia nutricional avançada (TDEE estimado, meta calórica, proteína g/kg e g/dia, carboidratos dia de treino vs descanso, gorduras, fibras e pré/pós-treino).',
+      '3. Protocolo de hidratação (meta exata em litros/dia ajustada ao peso, % água corporal e treinos).',
+      '4. Análise de treino e equilíbrio muscular (quais grupos estão bem trabalhados vs subtreinados + progressão de cargas).',
+      '5. Plano de ação para as próximas 4 semanas (4 a 5 ajustes concretos).'
     ].filter(Boolean).join('\n');
-
     D.askAI(prompt, box);
   }
 
