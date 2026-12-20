@@ -1,0 +1,1266 @@
+{
+  "createdAt": "2026-12-20T23:34:51.552Z",
+  "sourceCdn": "https://axiecdn.axieinfinity.com",
+  "axies": [
+    {
+      "id": 8926940,
+      "name": "jesus",
+      "role": "boss",
+      "genes256": "0x30000000310824220c4308880c4310c40cc4100a0ca320c40c6318c60cc330cc",
+      "genes512": "0x180000000000000060000001020840820000000c106042080000000c106083040000000c3080800a0000000c286103040000000c1860c3060000000c3061830c",
+      "variant": "plant-04",
+      "combo": {
+        "body": "body-bigyak",
+        "body-class": "plant",
+        "back": "plant-06",
+        "ears": "plant-12",
+        "ear": "plant-12",
+        "eyes": "plant-04",
+        "horn": "plant-10",
+        "mouth": "plant-04",
+        "tail": "plant-12"
+      },
+      "portrait": "portraits/8926940_jesus.png",
+      "spineSkeleton": "spine/8926940_jesus.spine.json",
+      "animationsCount": 46,
+      "animations": [
+        "activity/appear",
+        "activity/bath",
+        "attack/ranged/cast-fly",
+        "attack/ranged/cast-high",
+        "attack/ranged/cast-low",
+        "attack/ranged/cast-multi",
+        "attack/ranged/cast-tail",
+        "activity/eat-bite",
+        "activity/eat-chew",
+        "activity/entrance",
+        "defense/evade",
+        "activity/evolve",
+        "battle/get-buff",
+        "battle/get-debuff",
+        "defense/hit-by-normal",
+        "defense/hit-by-normal-crit",
+        "defense/hit-by-normal-dramatic",
+        "defense/hit-by-ranged-attack",
+        "defense/hit-with-shield",
+        "attack/melee/horn-gore",
+        "action/mix/body-animation",
+        "attack/melee/mouth-bite",
+        "action/move-back",
+        "action/move-forward",
+        "attack/melee/multi-attack",
+        "action/idle/normal",
+        "attack/melee/normal-attack",
+        "activity/prepare",
+        "action/idle/random-01",
+        "action/idle/random-02",
+        "action/idle/random-03",
+        "action/idle/random-04",
+        "action/idle/random-05",
+        "action/run",
+        "draft/run-origin",
+        "attack/melee/shrimp",
+        "activity/sleep",
+        "attack/melee/tail-multi-slap",
+        "attack/melee/tail-roll",
+        "attack/melee/tail-smash",
+        "attack/melee/tail-thrash",
+        "activity/victory-pose-back-flip",
+        "action/mix/mystic-light-battle",
+        "action/mix/ear-animation",
+        "action/mix/eyes-animation",
+        "action/mix/normal-mouth-animation"
+      ],
+      "spritesCount": 28,
+      "sprites": [
+        {
+          "slot": "shadow",
+          "attachmentKey": "body-bigyak.shadow",
+          "file": "mixer-stuffs/v6/body-bigyak/shadow.png"
+        },
+        {
+          "slot": "ball",
+          "attachmentKey": "body-normal.ball",
+          "file": "mixer-stuffs/v6/body-normal/ball.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.sumo-leg-front-right",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-front-right/plant-04.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.sumo-leg-front-right-long",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-front-right-long/plant-04.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.sumo-leg-front-right-stretch",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-front-right-stretch/plant-04.png"
+        },
+        {
+          "slot": "tail",
+          "attachmentKey": "plant-12.tail",
+          "file": "mixer-stuffs/v6/plant-12/tail.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.sumo-leg-back-left",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-back-left/plant-04.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.sumo-leg-back-left-long",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-back-left-long/plant-04.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.sumo-leg-back-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-back-left-stretch/plant-04.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.sumo-leg-front-left",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-front-left/plant-04.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.sumo-leg-front-left-long",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-front-left-long/plant-04.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.sumo-leg-front-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/sumo-leg-front-left-stretch/plant-04.png"
+        },
+        {
+          "slot": "back",
+          "attachmentKey": "plant-06.back",
+          "file": "mixer-stuffs/v6/plant-06/back.png"
+        },
+        {
+          "slot": "ear-right",
+          "attachmentKey": "plant-12.ear-right",
+          "file": "mixer-stuffs/v6/plant-12/ear-right.png"
+        },
+        {
+          "slot": "body",
+          "attachmentKey": "body-bigyak.body-bigyak",
+          "file": "mixer-stuffs/v6/body-bigyak/body-bigyak/plant-04.png"
+        },
+        {
+          "slot": "body-pattern",
+          "attachmentKey": "body-bigyak.body-pattern",
+          "file": "mixer-stuffs/v6/body-bigyak/body-pattern.png"
+        },
+        {
+          "slot": "body-braid",
+          "attachmentKey": "body-bigyak.body-braid",
+          "file": "mixer-stuffs/v6/body-bigyak/body-braid/plant-04.png"
+        },
+        {
+          "slot": "body-braid2",
+          "attachmentKey": "body-bigyak.body-braid2",
+          "file": "mixer-stuffs/v6/body-bigyak/body-braid2/plant-04.png"
+        },
+        {
+          "slot": "ear-left",
+          "attachmentKey": "plant-12.ear-left",
+          "file": "mixer-stuffs/v6/plant-12/ear-left.png"
+        },
+        {
+          "slot": "horn",
+          "attachmentKey": "plant-10.horn",
+          "file": "mixer-stuffs/v6/plant-10/horn.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-04.eyes",
+          "file": "mixer-stuffs/v6/plant-04/eyes.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-04.eyes-angry",
+          "file": "mixer-stuffs/v6/plant-04/eyes-angry/plant-04.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-04.eyes-happy",
+          "file": "mixer-stuffs/v6/plant-04/eyes-happy/plant-04.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-04.eyes-shut",
+          "file": "mixer-stuffs/v6/plant-04/eyes-shut/plant-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-04.mouth",
+          "file": "mixer-stuffs/v6/plant-04/mouth/plant-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-04.mouth-bite",
+          "file": "mixer-stuffs/v6/plant-04/mouth-bite/plant-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-04.mouth-open",
+          "file": "mixer-stuffs/v6/plant-04/mouth-open/plant-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-04.mouth-smile",
+          "file": "mixer-stuffs/v6/plant-04/mouth-smile/plant-04.png"
+        }
+      ],
+      "apiMetadata": {
+        "name": "Axie #8926940",
+        "external_url": "https://app.axieinfinity.com/marketplace/axies/8926940",
+        "id": 8926940,
+        "image": "https://axiecdn.axieinfinity.com/axies/8926940/axie/axie-full-transparent.png",
+        "genes": "0x30000000310824220c4308880c4310c40cc4100a0ca320c40c6318c60cc330cc",
+        "properties": {
+          "axie_id": 8926940,
+          "class": "Beast",
+          "bodyshape": "Normal",
+          "title": "",
+          "primary_color": "White Beast",
+          "num_mystic": 0,
+          "num_japan": 0,
+          "num_xmas": 0,
+          "num_summer": 0,
+          "num_shiny": 0,
+          "num_nightmare": 0,
+          "eyes_name": "Unknown",
+          "eyes_id": "eyes-unknown",
+          "eyes_stage": 0,
+          "eyes_skin": "Normal",
+          "tail_name": "Unknown",
+          "tail_id": "tail-unknown-2",
+          "tail_stage": 1,
+          "tail_skin": "Unknown",
+          "back_name": "Unknown",
+          "back_id": "back-unknown-3",
+          "back_stage": 2,
+          "back_skin": "Unknown",
+          "horn_name": "Unknown",
+          "horn_id": "horn-unknown-2",
+          "horn_stage": 1,
+          "horn_skin": "Unknown",
+          "ears_name": "Belieber",
+          "ears_id": "ears-belieber",
+          "ears_stage": 0,
+          "ears_skin": "Normal",
+          "mouth_name": "Unknown",
+          "mouth_id": "mouth-unknown",
+          "mouth_stage": 0,
+          "mouth_skin": "Normal",
+          "pureness": 3,
+          "purity": 47,
+          "birthdate": 1636572357,
+          "stage": 4,
+          "sire_id": 8499102,
+          "matron_id": 7483155,
+          "breed_count": 0
+        }
+      }
+    },
+    {
+      "id": 5580378,
+      "name": "papa",
+      "role": "personal",
+      "genes256": "0x30000000041042440c2308c20c2308c20ca008c40ca3288a0cc331440cc308c2",
+      "genes512": "0x180000000000000000000000841021040000000c086043020000000c086043020000000c280043040000000c2861420a0000000c306185040000000c30604302",
+      "variant": "plant-02",
+      "combo": {
+        "body": "body-normal",
+        "body-class": "plant",
+        "back": "plant-12",
+        "ears": "plant-10",
+        "ear": "plant-10",
+        "eyes": "plant-02",
+        "horn": "plant-10",
+        "mouth": "plant-02",
+        "tail": "plant-12"
+      },
+      "portrait": "portraits/5580378_papa.png",
+      "spineSkeleton": "spine/5580378_papa.spine.json",
+      "animationsCount": 46,
+      "animations": [
+        "activity/appear",
+        "activity/bath",
+        "attack/ranged/cast-fly",
+        "attack/ranged/cast-high",
+        "attack/ranged/cast-low",
+        "attack/ranged/cast-multi",
+        "attack/ranged/cast-tail",
+        "activity/eat-bite",
+        "activity/eat-chew",
+        "activity/entrance",
+        "defense/evade",
+        "activity/evolve",
+        "battle/get-buff",
+        "battle/get-debuff",
+        "defense/hit-by-normal",
+        "defense/hit-by-normal-crit",
+        "defense/hit-by-normal-dramatic",
+        "defense/hit-by-ranged-attack",
+        "defense/hit-with-shield",
+        "attack/melee/horn-gore",
+        "action/mix/body-animation",
+        "attack/melee/mouth-bite",
+        "action/move-back",
+        "action/move-forward",
+        "attack/melee/multi-attack",
+        "action/idle/normal",
+        "attack/melee/normal-attack",
+        "activity/prepare",
+        "action/idle/random-01",
+        "action/idle/random-02",
+        "action/idle/random-03",
+        "action/idle/random-04",
+        "action/idle/random-05",
+        "action/run",
+        "draft/run-origin",
+        "attack/melee/shrimp",
+        "activity/sleep",
+        "attack/melee/tail-multi-slap",
+        "attack/melee/tail-roll",
+        "attack/melee/tail-smash",
+        "attack/melee/tail-thrash",
+        "activity/victory-pose-back-flip",
+        "action/mix/mystic-light-battle",
+        "action/mix/ear-animation",
+        "action/mix/eyes-animation",
+        "action/mix/normal-mouth-animation"
+      ],
+      "spritesCount": 25,
+      "sprites": [
+        {
+          "slot": "shadow",
+          "attachmentKey": "body-normal.shadow",
+          "file": "mixer-stuffs/v6/body-normal/shadow.png"
+        },
+        {
+          "slot": "ball",
+          "attachmentKey": "body-normal.ball",
+          "file": "mixer-stuffs/v6/body-normal/ball.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right/plant-02.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-long/plant-02.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-stretch/plant-02.png"
+        },
+        {
+          "slot": "tail",
+          "attachmentKey": "plant-12.tail",
+          "file": "mixer-stuffs/v6/plant-12/tail.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left/plant-02.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-long/plant-02.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-stretch/plant-02.png"
+        },
+        {
+          "slot": "back",
+          "attachmentKey": "plant-12.back",
+          "file": "mixer-stuffs/v6/plant-12/back.png"
+        },
+        {
+          "slot": "ear-right",
+          "attachmentKey": "plant-10.ear-right",
+          "file": "mixer-stuffs/v6/plant-10/ear-right.png"
+        },
+        {
+          "slot": "body",
+          "attachmentKey": "body-normal.body",
+          "file": "mixer-stuffs/v6/body-normal/body/plant-02.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left/plant-02.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-long/plant-02.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-stretch/plant-02.png"
+        },
+        {
+          "slot": "ear-left",
+          "attachmentKey": "plant-10.ear-left",
+          "file": "mixer-stuffs/v6/plant-10/ear-left.png"
+        },
+        {
+          "slot": "horn",
+          "attachmentKey": "plant-10.horn",
+          "file": "mixer-stuffs/v6/plant-10/horn.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-02.eyes",
+          "file": "mixer-stuffs/v6/plant-02/eyes/plant-02.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-02.eyes-angry",
+          "file": "mixer-stuffs/v6/plant-02/eyes-angry/plant-02.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-02.eyes-happy",
+          "file": "mixer-stuffs/v6/plant-02/eyes-happy/plant-02.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "plant-02.eyes-shut",
+          "file": "mixer-stuffs/v6/plant-02/eyes-shut/plant-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-02.mouth",
+          "file": "mixer-stuffs/v6/plant-02/mouth/plant-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-02.mouth-bite",
+          "file": "mixer-stuffs/v6/plant-02/mouth-bite/plant-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-02.mouth-open",
+          "file": "mixer-stuffs/v6/plant-02/mouth-open/plant-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "plant-02.mouth-smile",
+          "file": "mixer-stuffs/v6/plant-02/mouth-smile/plant-02.png"
+        }
+      ],
+      "apiMetadata": {
+        "name": "Axie #5580378",
+        "external_url": "https://app.axieinfinity.com/marketplace/axies/5580378",
+        "id": 5580378,
+        "image": "https://axiecdn.axieinfinity.com/axies/5580378/axie/axie-full-transparent.png",
+        "genes": "0x30000000041042440c2308c20c2308c20ca008c40ca3288a0cc331440cc308c2",
+        "properties": {
+          "axie_id": 5580378,
+          "class": "Beast",
+          "bodyshape": "Normal",
+          "title": "",
+          "primary_color": "White Beast",
+          "num_mystic": 0,
+          "num_japan": 0,
+          "num_xmas": 0,
+          "num_summer": 0,
+          "num_shiny": 0,
+          "num_nightmare": 0,
+          "eyes_name": "Unknown",
+          "eyes_id": "eyes-unknown",
+          "eyes_stage": 0,
+          "eyes_skin": "Normal",
+          "tail_name": "Unknown",
+          "tail_id": "tail-unknown-2",
+          "tail_stage": 1,
+          "tail_skin": "Unknown",
+          "back_name": "Unknown",
+          "back_id": "back-unknown",
+          "back_stage": 0,
+          "back_skin": "Unknown",
+          "horn_name": "Unknown",
+          "horn_id": "horn-unknown-2",
+          "horn_stage": 1,
+          "horn_skin": "Unknown",
+          "ears_name": "Unknown",
+          "ears_id": "ears-unknown",
+          "ears_stage": 0,
+          "ears_skin": "Normal",
+          "mouth_name": "Unknown",
+          "mouth_id": "mouth-unknown",
+          "mouth_stage": 0,
+          "mouth_skin": "Normal",
+          "pureness": 3,
+          "purity": 49,
+          "birthdate": 1630860468,
+          "stage": 4,
+          "sire_id": 4950848,
+          "matron_id": 4931073,
+          "breed_count": 0
+        }
+      }
+    },
+    {
+      "id": 6180451,
+      "name": "sergio",
+      "role": "inteli",
+      "genes256": "0x2000000008208424082329020825208a08a30882082208820882208808c2308c",
+      "genes512": "0x1000000000000000000000010210408400000008086144020000000808a1020a000000082860420200000008084042020000000820410208000000083041820c",
+      "variant": "bird-04",
+      "combo": {
+        "body": "body-normal",
+        "body-class": "bird",
+        "back": "bird-08",
+        "ears": "bird-10",
+        "ear": "bird-10",
+        "eyes": "bird-02",
+        "horn": "bird-02",
+        "mouth": "bird-02",
+        "tail": "bird-12"
+      },
+      "portrait": "portraits/6180451_sergio.png",
+      "spineSkeleton": "spine/6180451_sergio.spine.json",
+      "animationsCount": 46,
+      "animations": [
+        "activity/appear",
+        "activity/bath",
+        "attack/ranged/cast-fly",
+        "attack/ranged/cast-high",
+        "attack/ranged/cast-low",
+        "attack/ranged/cast-multi",
+        "attack/ranged/cast-tail",
+        "activity/eat-bite",
+        "activity/eat-chew",
+        "activity/entrance",
+        "defense/evade",
+        "activity/evolve",
+        "battle/get-buff",
+        "battle/get-debuff",
+        "defense/hit-by-normal",
+        "defense/hit-by-normal-crit",
+        "defense/hit-by-normal-dramatic",
+        "defense/hit-by-ranged-attack",
+        "defense/hit-with-shield",
+        "attack/melee/horn-gore",
+        "action/mix/body-animation",
+        "attack/melee/mouth-bite",
+        "action/move-back",
+        "action/move-forward",
+        "attack/melee/multi-attack",
+        "action/idle/normal",
+        "attack/melee/normal-attack",
+        "activity/prepare",
+        "action/idle/random-01",
+        "action/idle/random-02",
+        "action/idle/random-03",
+        "action/idle/random-04",
+        "action/idle/random-05",
+        "action/run",
+        "draft/run-origin",
+        "attack/melee/shrimp",
+        "activity/sleep",
+        "attack/melee/tail-multi-slap",
+        "attack/melee/tail-roll",
+        "attack/melee/tail-smash",
+        "attack/melee/tail-thrash",
+        "activity/victory-pose-back-flip",
+        "action/mix/mystic-light-battle",
+        "action/mix/ear-animation",
+        "action/mix/eyes-animation",
+        "action/mix/normal-mouth-animation"
+      ],
+      "spritesCount": 25,
+      "sprites": [
+        {
+          "slot": "shadow",
+          "attachmentKey": "body-normal.shadow",
+          "file": "mixer-stuffs/v6/body-normal/shadow.png"
+        },
+        {
+          "slot": "ball",
+          "attachmentKey": "body-normal.ball",
+          "file": "mixer-stuffs/v6/body-normal/ball.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right/bird-04.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-long/bird-04.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-stretch/bird-04.png"
+        },
+        {
+          "slot": "tail",
+          "attachmentKey": "bird-12.tail",
+          "file": "mixer-stuffs/v6/bird-12/tail.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left/bird-04.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-long/bird-04.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-stretch/bird-04.png"
+        },
+        {
+          "slot": "back",
+          "attachmentKey": "bird-08.back",
+          "file": "mixer-stuffs/v6/bird-08/back.png"
+        },
+        {
+          "slot": "ear-right",
+          "attachmentKey": "bird-10.ear-right",
+          "file": "mixer-stuffs/v6/bird-10/ear-right/bird-04.png"
+        },
+        {
+          "slot": "body",
+          "attachmentKey": "body-normal.body",
+          "file": "mixer-stuffs/v6/body-normal/body/bird-04.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left/bird-04.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-long/bird-04.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-stretch/bird-04.png"
+        },
+        {
+          "slot": "ear-left",
+          "attachmentKey": "bird-10.ear-left",
+          "file": "mixer-stuffs/v6/bird-10/ear-left/bird-04.png"
+        },
+        {
+          "slot": "horn",
+          "attachmentKey": "bird-02.horn",
+          "file": "mixer-stuffs/v6/bird-02/horn.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "bird-02.eyes",
+          "file": "mixer-stuffs/v6/bird-02/eyes.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "bird-02.eyes-angry",
+          "file": "mixer-stuffs/v6/bird-02/eyes-angry.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "bird-02.eyes-happy",
+          "file": "mixer-stuffs/v6/bird-02/eyes-happy.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "bird-02.eyes-shut",
+          "file": "mixer-stuffs/v6/bird-02/eyes-shut.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "bird-02.mouth",
+          "file": "mixer-stuffs/v6/bird-02/mouth/bird-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "bird-02.mouth-bite",
+          "file": "mixer-stuffs/v6/bird-02/mouth-bite/bird-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "bird-02.mouth-open",
+          "file": "mixer-stuffs/v6/bird-02/mouth-open/bird-04.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "bird-02.mouth-smile",
+          "file": "mixer-stuffs/v6/bird-02/mouth-smile/bird-04.png"
+        }
+      ],
+      "apiMetadata": {
+        "name": "Axie #6180451",
+        "external_url": "https://app.axieinfinity.com/marketplace/axies/6180451",
+        "id": 6180451,
+        "image": "https://axiecdn.axieinfinity.com/axies/6180451/axie/axie-full-transparent.png",
+        "genes": "0x2000000008208424082329020825208a08a30882082208820882208808c2308c",
+        "properties": {
+          "axie_id": 6180451,
+          "class": "Beast",
+          "bodyshape": "Normal",
+          "title": "",
+          "primary_color": "White Beast",
+          "num_mystic": 0,
+          "num_japan": 0,
+          "num_xmas": 0,
+          "num_summer": 0,
+          "num_shiny": 0,
+          "num_nightmare": 0,
+          "eyes_name": "Unknown",
+          "eyes_id": "eyes-unknown",
+          "eyes_stage": 0,
+          "eyes_skin": "Normal",
+          "tail_name": "Unknown",
+          "tail_id": "tail-unknown-2",
+          "tail_stage": 1,
+          "tail_skin": "Unknown",
+          "back_name": "Unknown",
+          "back_id": "back-unknown-2",
+          "back_stage": 1,
+          "back_skin": "Unknown",
+          "horn_name": "Unknown",
+          "horn_id": "horn-unknown-2",
+          "horn_stage": 1,
+          "horn_skin": "Unknown",
+          "ears_name": "Nyan",
+          "ears_id": "ears-nyan",
+          "ears_stage": 0,
+          "ears_skin": "Normal",
+          "mouth_name": "Unknown",
+          "mouth_id": "mouth-unknown",
+          "mouth_stage": 0,
+          "mouth_skin": "Normal",
+          "pureness": 5,
+          "purity": 72,
+          "birthdate": 1631753999,
+          "stage": 4,
+          "sire_id": 5882129,
+          "matron_id": 5882128,
+          "breed_count": 2
+        }
+      }
+    },
+    {
+      "id": 6148237,
+      "name": "silvia",
+      "role": "mestrado",
+      "genes256": "0x40000000080c43331044214410a42902106420481084210810a4290610411042",
+      "genes512": "0x200000000000000000001800c30c30c3000000101081050400000010288144020000001018810108000000102081040800000010288144060000001010208102",
+      "variant": "aquatic-03",
+      "combo": {
+        "body": "body-normal",
+        "body-class": "aquatic",
+        "back": "aquatic-10",
+        "ears": "aquatic-06",
+        "ear": "aquatic-06",
+        "eyes": "aquatic-04",
+        "horn": "aquatic-08",
+        "mouth": "aquatic-10",
+        "tail": "aquatic-04"
+      },
+      "portrait": "portraits/6148237_silvia.png",
+      "spineSkeleton": "spine/6148237_silvia.spine.json",
+      "animationsCount": 46,
+      "animations": [
+        "activity/appear",
+        "activity/bath",
+        "attack/ranged/cast-fly",
+        "attack/ranged/cast-high",
+        "attack/ranged/cast-low",
+        "attack/ranged/cast-multi",
+        "attack/ranged/cast-tail",
+        "activity/eat-bite",
+        "activity/eat-chew",
+        "activity/entrance",
+        "defense/evade",
+        "activity/evolve",
+        "battle/get-buff",
+        "battle/get-debuff",
+        "defense/hit-by-normal",
+        "defense/hit-by-normal-crit",
+        "defense/hit-by-normal-dramatic",
+        "defense/hit-by-ranged-attack",
+        "defense/hit-with-shield",
+        "attack/melee/horn-gore",
+        "action/mix/body-animation",
+        "attack/melee/mouth-bite",
+        "action/move-back",
+        "action/move-forward",
+        "attack/melee/multi-attack",
+        "action/idle/normal",
+        "attack/melee/normal-attack",
+        "activity/prepare",
+        "action/idle/random-01",
+        "action/idle/random-02",
+        "action/idle/random-03",
+        "action/idle/random-04",
+        "action/idle/random-05",
+        "action/run",
+        "draft/run-origin",
+        "attack/melee/shrimp",
+        "activity/sleep",
+        "attack/melee/tail-multi-slap",
+        "attack/melee/tail-roll",
+        "attack/melee/tail-smash",
+        "attack/melee/tail-thrash",
+        "activity/victory-pose-back-flip",
+        "action/mix/mystic-light-battle",
+        "action/mix/ear-animation",
+        "action/mix/eyes-animation",
+        "action/mix/normal-mouth-animation"
+      ],
+      "spritesCount": 25,
+      "sprites": [
+        {
+          "slot": "shadow",
+          "attachmentKey": "body-normal.shadow",
+          "file": "mixer-stuffs/v6/body-normal/shadow.png"
+        },
+        {
+          "slot": "ball",
+          "attachmentKey": "body-normal.ball",
+          "file": "mixer-stuffs/v6/body-normal/ball.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right/aquatic-03.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-long/aquatic-03.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-stretch/aquatic-03.png"
+        },
+        {
+          "slot": "tail",
+          "attachmentKey": "aquatic-04.tail",
+          "file": "mixer-stuffs/v6/aquatic-04/tail.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left/aquatic-03.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-long/aquatic-03.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-stretch/aquatic-03.png"
+        },
+        {
+          "slot": "back",
+          "attachmentKey": "aquatic-10.back",
+          "file": "mixer-stuffs/v6/aquatic-10/back.png"
+        },
+        {
+          "slot": "ear-right",
+          "attachmentKey": "aquatic-06.ear-right",
+          "file": "mixer-stuffs/v6/aquatic-06/ear-right/aquatic-03.png"
+        },
+        {
+          "slot": "body",
+          "attachmentKey": "body-normal.body",
+          "file": "mixer-stuffs/v6/body-normal/body/aquatic-03.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left/aquatic-03.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-long/aquatic-03.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-stretch/aquatic-03.png"
+        },
+        {
+          "slot": "ear-left",
+          "attachmentKey": "aquatic-06.ear-left",
+          "file": "mixer-stuffs/v6/aquatic-06/ear-left/aquatic-03.png"
+        },
+        {
+          "slot": "horn",
+          "attachmentKey": "aquatic-08.horn",
+          "file": "mixer-stuffs/v6/aquatic-08/horn.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "aquatic-04.eyes",
+          "file": "mixer-stuffs/v6/aquatic-04/eyes.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "aquatic-04.eyes-angry",
+          "file": "mixer-stuffs/v6/aquatic-04/eyes-angry.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "aquatic-04.eyes-happy",
+          "file": "mixer-stuffs/v6/aquatic-04/eyes-happy.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "aquatic-04.eyes-shut",
+          "file": "mixer-stuffs/v6/aquatic-04/eyes-shut.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "aquatic-10.mouth",
+          "file": "mixer-stuffs/v6/aquatic-10/mouth.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "aquatic-10.mouth-bite",
+          "file": "mixer-stuffs/v6/aquatic-10/mouth-bite.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "aquatic-10.mouth-open",
+          "file": "mixer-stuffs/v6/aquatic-10/mouth-open.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "aquatic-10.mouth-smile",
+          "file": "mixer-stuffs/v6/aquatic-10/mouth-smile.png"
+        }
+      ],
+      "apiMetadata": {
+        "name": "Axie #6148237",
+        "external_url": "https://app.axieinfinity.com/marketplace/axies/6148237",
+        "id": 6148237,
+        "image": "https://axiecdn.axieinfinity.com/axies/6148237/axie/axie-full-transparent.png",
+        "genes": "0x40000000080c43331044214410a42902106420481084210810a4290610411042",
+        "properties": {
+          "axie_id": 6148237,
+          "class": "Beast",
+          "bodyshape": "Normal",
+          "title": "",
+          "primary_color": "White Beast",
+          "num_mystic": 0,
+          "num_japan": 0,
+          "num_xmas": 0,
+          "num_summer": 0,
+          "num_shiny": 0,
+          "num_nightmare": 0,
+          "eyes_name": "Unknown",
+          "eyes_id": "eyes-unknown",
+          "eyes_stage": 0,
+          "eyes_skin": "Normal",
+          "tail_name": "Unknown",
+          "tail_id": "tail-unknown-3",
+          "tail_stage": 2,
+          "tail_skin": "Unknown",
+          "back_name": "Unknown",
+          "back_id": "back-unknown-3",
+          "back_stage": 2,
+          "back_skin": "Unknown",
+          "horn_name": "Unknown",
+          "horn_id": "horn-unknown-3",
+          "horn_stage": 2,
+          "horn_skin": "Unknown",
+          "ears_name": "Nyan",
+          "ears_id": "ears-nyan",
+          "ears_stage": 0,
+          "ears_skin": "Normal",
+          "mouth_name": "Unknown",
+          "mouth_id": "mouth-unknown",
+          "mouth_stage": 0,
+          "mouth_skin": "Normal",
+          "pureness": 3,
+          "purity": 49,
+          "birthdate": 1631702417,
+          "stage": 4,
+          "sire_id": 5624800,
+          "matron_id": 5625097,
+          "breed_count": 2
+        }
+      }
+    },
+    {
+      "id": 4485277,
+      "name": "juju",
+      "role": "dungeon",
+      "genes256": "0xd04d24200a0280a004008020020080c004311060020100600800802",
+      "genes512": "0x00000000000000000080000084082102000000002801400a0000000010004002000000000800400c000000001060840600000000080080060000000020004002",
+      "variant": "beast-02",
+      "combo": {
+        "body": "body-fuzzy",
+        "body-class": "beast",
+        "back": "beast-02",
+        "ears": "beast-02",
+        "ear": "beast-02",
+        "eyes": "beast-10",
+        "horn": "beast-04",
+        "mouth": "beast-04",
+        "tail": "beast-08"
+      },
+      "portrait": "portraits/4485277_juju.png",
+      "spineSkeleton": "spine/4485277_juju.spine.json",
+      "animationsCount": 46,
+      "animations": [
+        "activity/appear",
+        "activity/bath",
+        "attack/ranged/cast-fly",
+        "attack/ranged/cast-high",
+        "attack/ranged/cast-low",
+        "attack/ranged/cast-multi",
+        "attack/ranged/cast-tail",
+        "activity/eat-bite",
+        "activity/eat-chew",
+        "activity/entrance",
+        "defense/evade",
+        "activity/evolve",
+        "battle/get-buff",
+        "battle/get-debuff",
+        "defense/hit-by-normal",
+        "defense/hit-by-normal-crit",
+        "defense/hit-by-normal-dramatic",
+        "defense/hit-by-ranged-attack",
+        "defense/hit-with-shield",
+        "attack/melee/horn-gore",
+        "action/mix/body-animation",
+        "attack/melee/mouth-bite",
+        "action/move-back",
+        "action/move-forward",
+        "attack/melee/multi-attack",
+        "action/idle/normal",
+        "attack/melee/normal-attack",
+        "activity/prepare",
+        "action/idle/random-01",
+        "action/idle/random-02",
+        "action/idle/random-03",
+        "action/idle/random-04",
+        "action/idle/random-05",
+        "action/run",
+        "draft/run-origin",
+        "attack/melee/shrimp",
+        "activity/sleep",
+        "attack/melee/tail-multi-slap",
+        "attack/melee/tail-roll",
+        "attack/melee/tail-smash",
+        "attack/melee/tail-thrash",
+        "activity/victory-pose-back-flip",
+        "action/mix/mystic-light-battle",
+        "action/mix/ear-animation",
+        "action/mix/eyes-animation",
+        "action/mix/normal-mouth-animation"
+      ],
+      "spritesCount": 25,
+      "sprites": [
+        {
+          "slot": "shadow",
+          "attachmentKey": "body-fuzzy.shadow",
+          "file": "mixer-stuffs/v6/body-fuzzy/shadow.png"
+        },
+        {
+          "slot": "ball",
+          "attachmentKey": "body-normal.ball",
+          "file": "mixer-stuffs/v6/body-normal/ball.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right/beast-02.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-long/beast-02.png"
+        },
+        {
+          "slot": "leg-front-right",
+          "attachmentKey": "body-normal.leg-front-right-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-right-stretch/beast-02.png"
+        },
+        {
+          "slot": "tail",
+          "attachmentKey": "beast-08.tail",
+          "file": "mixer-stuffs/v6/beast-08/tail/beast-02.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left/beast-02.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-long/beast-02.png"
+        },
+        {
+          "slot": "leg-back-left",
+          "attachmentKey": "body-normal.leg-back-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-back-left-stretch/beast-02.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left/beast-02.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-long",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-long/beast-02.png"
+        },
+        {
+          "slot": "leg-front-left",
+          "attachmentKey": "body-normal.leg-front-left-stretch",
+          "file": "mixer-stuffs/v6/body-normal/leg-front-left-stretch/beast-02.png"
+        },
+        {
+          "slot": "back",
+          "attachmentKey": "beast-02.back",
+          "file": "mixer-stuffs/v6/beast-02/back/beast-02.png"
+        },
+        {
+          "slot": "body",
+          "attachmentKey": "body-fuzzy.body-fuzzy",
+          "file": "mixer-stuffs/v6/body-fuzzy/body-fuzzy/beast-02.png"
+        },
+        {
+          "slot": "ear-right",
+          "attachmentKey": "beast-02.ear-right",
+          "file": "mixer-stuffs/v6/beast-02/ear-right/beast-02.png"
+        },
+        {
+          "slot": "ear-left",
+          "attachmentKey": "beast-02.ear-left",
+          "file": "mixer-stuffs/v6/beast-02/ear-left/beast-02.png"
+        },
+        {
+          "slot": "horn",
+          "attachmentKey": "beast-04.horn",
+          "file": "mixer-stuffs/v6/beast-04/horn.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "beast-10.eyes",
+          "file": "mixer-stuffs/v6/beast-10/eyes/beast-02.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "beast-10.eyes-angry",
+          "file": "mixer-stuffs/v6/beast-10/eyes-angry/beast-02.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "beast-10.eyes-happy",
+          "file": "mixer-stuffs/v6/beast-10/eyes-happy/beast-02.png"
+        },
+        {
+          "slot": "eyes",
+          "attachmentKey": "beast-10.eyes-shut",
+          "file": "mixer-stuffs/v6/beast-10/eyes-shut/beast-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "beast-04.mouth",
+          "file": "mixer-stuffs/v6/beast-04/mouth/beast-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "beast-04.mouth-bite",
+          "file": "mixer-stuffs/v6/beast-04/mouth-bite/beast-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "beast-04.mouth-open",
+          "file": "mixer-stuffs/v6/beast-04/mouth-open/beast-02.png"
+        },
+        {
+          "slot": "mouth",
+          "attachmentKey": "beast-04.mouth-smile",
+          "file": "mixer-stuffs/v6/beast-04/mouth-smile/beast-02.png"
+        }
+      ],
+      "apiMetadata": {
+        "name": "Axie #4485277",
+        "external_url": "https://app.axieinfinity.com/marketplace/axies/4485277",
+        "id": 4485277,
+        "image": "https://axiecdn.axieinfinity.com/axies/4485277/axie/axie-full-transparent.png",
+        "genes": "0xd04d24200a0280a004008020020080c004311060020100600800802",
+        "properties": {
+          "axie_id": 4485277,
+          "class": "Beast",
+          "bodyshape": "Normal",
+          "title": "",
+          "primary_color": "White Beast",
+          "num_mystic": 0,
+          "num_japan": 0,
+          "num_xmas": 0,
+          "num_summer": 0,
+          "num_shiny": 0,
+          "num_nightmare": 0,
+          "eyes_name": "Unknown",
+          "eyes_id": "eyes-unknown",
+          "eyes_stage": 0,
+          "eyes_skin": "Normal",
+          "tail_name": "Unknown",
+          "tail_id": "tail-unknown",
+          "tail_stage": 0,
+          "tail_skin": "Unknown",
+          "back_name": "Unknown",
+          "back_id": "back-unknown",
+          "back_stage": 0,
+          "back_skin": "Unknown",
+          "horn_name": "Unknown",
+          "horn_id": "horn-unknown",
+          "horn_stage": 0,
+          "horn_skin": "Unknown",
+          "ears_name": "Unknown",
+          "ears_id": "ears-unknown",
+          "ears_stage": 0,
+          "ears_skin": "Normal",
+          "mouth_name": "Unknown",
+          "mouth_id": "mouth-unknown",
+          "mouth_stage": 0,
+          "mouth_skin": "Normal",
+          "pureness": 3,
+          "purity": 46,
+          "birthdate": 1629246732,
+          "stage": 4,
+          "sire_id": 4041988,
+          "matron_id": 4099164,
+          "breed_count": 3
+        }
+      }
+    }
+  ]
+}
