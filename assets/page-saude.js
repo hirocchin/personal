@@ -5,6 +5,7 @@
   const S = { bal: D.store('saude_balanca'), tre: D.store('saude_treinos') };
 
   let data = {}, st = {}, view, current = 'balanca', pessoa = 'Vinicius';
+  let treinoBusca = '';
   let exSelecionado = '';
   let histMesAberto = null; // 'YYYY-MM' selecionado na aba Histórico
 
@@ -161,30 +162,100 @@
     return { entries, usandoReais, usandoEst };
   }
 
-  function drawMuscleChart(canvas, entries) {
-    if (!entries.length) return;
+  function buildDonutWidget(entries, centerLabel, centerValue, unitSing, unitPlur) {
+    const valid = entries
+      .map((e) => ({ label: e.label, value: Number(e.value ?? e.val) || 0 }))
+      .filter((e) => e.value > 0)
+      .sort((a, b) => b.value - a.value);
+    if (!valid.length) return { el: h('p', { class: 'muted empty-line' }, 'Sem dados suficientes neste período.'), draw: () => {} };
     const colors = paletteColors();
-    const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
-    chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: entries.map((e) => e.label),
-        datasets: [{
-          label: 'Séries',
-          data: entries.map((e) => e.val),
-          backgroundColor: entries.map((_, i) => colors[i % colors.length]),
-          borderRadius: 6
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { beginAtZero: true, ticks: { color: muted } },
-          y: { ticks: { color: muted } }
-        }
-      }
+    const sliceColor = (e, idx) => (e.label === 'Outros' ? '#8b97a8' : colors[idx % colors.length]);
+    const total = sum(valid, (e) => e.value);
+    const uS = unitSing || 'item';
+    const uP = unitPlur || (uS + 's');
+    const canvas = h('canvas');
+    const stage = h('div', { class: 'donut-stage' },
+      canvas,
+      h('div', { class: 'donut-center' },
+        h('span', { class: 'donut-center-label' }, centerLabel),
+        h('span', { class: 'donut-center-val' }, centerValue || String(total))));
+    const legend = h('div', { class: 'donut-legend' }, valid.map((e, idx) =>
+      h('div', { class: 'donut-row' },
+        h('span', { class: 'dot', style: 'background:' + sliceColor(e, idx) }),
+        h('span', { class: 'donut-row-name', title: e.label }, e.label),
+        h('span', { class: 'donut-row-val' }, e.value + ' ' + (e.value === 1 ? uS : uP)),
+        h('span', { class: 'donut-row-pct' }, Math.round(e.value / total * 100) + '%'))));
+    const el = h('div', { class: 'donut-layout' }, stage, legend);
+    const draw = () => {
+      chart(canvas, {
+        type: 'doughnut',
+        data: {
+          labels: valid.map((e) => e.label),
+          datasets: [{
+            data: valid.map((e) => e.value),
+            backgroundColor: valid.map((e, i) => sliceColor(e, i)),
+            hoverOffset: 4
+          }]
+        },
+        options: { cutout: '66%', plugins: { legend: { display: false } } }
+      });
+    };
+    return { el, draw };
+  }
+
+  function buildExerciseProgressWidget(allT, onSelect) {
+    const exMap = {};
+    allT.slice().reverse().forEach((t) => {
+      (t.detalhes || []).forEach((ex) => {
+        const nome = String(ex.n || ex.nome || '').trim();
+        if (!nome) return;
+        if (!exMap[nome]) exMap[nome] = [];
+        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0, s: Number(ex.s) || 0 });
+      });
     });
+    const exNames = Object.keys(exMap).sort((a, b) => exMap[b].length - exMap[a].length);
+    if (exNames.length && (!exSelecionado || !exMap[exSelecionado])) exSelecionado = exNames[0];
+
+    const cEx = chartBox(235);
+    let el = null;
+    if (exNames.length) {
+      const pts = exMap[exSelecionado] || [];
+      const prCarga = Math.max(...pts.map((p) => p.max), 0);
+      const prRm = Math.max(...pts.map((p) => p.rm), 0);
+      const firstPt = pts[0], lastPt = pts[pts.length - 1];
+      const deltaCarga = firstPt && lastPt ? lastPt.max - firstPt.max : 0;
+      el = section('Evolução de carga por exercício (Hevy)', [
+        h('select', { onchange: (e) => { exSelecionado = e.target.value; onSelect(); } },
+          exNames.map((n) => h('option', { value: n, selected: n === exSelecionado }, n + ' (' + exMap[n].length + '×)')))
+      ],
+        h('div', { class: 'kv-grid', style: 'margin-bottom:14px' },
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Recorde de carga (PR)'), h('div', { class: 'v' }, prCarga ? fmt1(prCarga) + ' kg' : 'peso corporal')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Melhor 1RM estimado'), h('div', { class: 'v' }, prRm ? fmt1(prRm) + ' kg' : '—')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Última carga'), h('div', { class: 'v' }, lastPt && lastPt.max ? fmt1(lastPt.max) + ' kg' : '—'), h('div', { class: 'sub-cell' }, lastPt ? fmtDate(lastPt.data) : '')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Progressão'), h('div', { class: 'v', style: 'color:' + (deltaCarga >= 0 ? 'var(--ok)' : 'var(--warn)') }, (deltaCarga > 0 ? '+' : '') + fmt1(deltaCarga) + ' kg'), h('div', { class: 'sub-cell' }, pts.length + ' sessões'))),
+        cEx);
+    } else if (allT.length) {
+      el = h('div', { class: 'banner' },
+        h('b', {}, 'Evolução de cargas (PRs) pronta para ativar: '),
+        'seus ', String(allT.length), ' treinos já estão sincronizados no total de séries/volume. Atualize a função ', h('code', {}, 'hevySync_'),
+        ' no Apps Script (ou importe o CSV do Hevy) e clique em ', h('b', {}, 'Sincronizar com Hevy'), ' para puxar também os exercícios e cargas de cada treino.');
+    }
+
+    const draw = () => {
+      if (!exNames.length || !exMap[exSelecionado]) return;
+      const pts = exMap[exSelecionado];
+      chart(cEx.querySelector('canvas'), {
+        type: 'line',
+        data: {
+          labels: pts.map((p) => fmtDate(p.data)),
+          datasets: [
+            { label: 'Carga máx. (kg)', data: pts.map((p) => p.max) },
+            { label: '1RM estimado (kg)', data: pts.map((p) => p.rm), borderDash: [4, 4] }
+          ]
+        }
+      });
+    };
+    return { el, draw };
   }
 
   const weekKey = (iso) => {
@@ -473,7 +544,7 @@
     });
   }
 
-  /* ==================== 2. TREINOS (SOMENTE MÊS ATUAL + MÚSCULOS TREINADOS) ==================== */
+  /* ==================== 2. TREINOS (MÊS ATUAL + MÚSCULOS EM DONUT + SEMANAL + PRs) ==================== */
   function renderTreinos() {
     const mesAtual = ym(today());
     const allT = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
@@ -481,52 +552,134 @@
     const metaSem = Number((st.saude || {}).metaTreinosSem) || 3;
     const streak = calcStreakSemanas(allT);
 
+    // Métricas semanais (últimas 12 semanas) — preservadas da visão anterior
+    const weeks = Array.from({ length: 12 }, (_, i) => weekKey(new Date(Date.now() - (11 - i) * 7 * 864e5).toISOString().slice(0, 10)));
+    const volSem = weeks.map((w) => sum(allT.filter((t) => weekKey(t.data) === w), (t) => t.volume));
+    const freqSem = weeks.map((w) => allT.filter((t) => weekKey(t.data) === w).length);
+    const mediaSem = sum(freqSem) / 12;
+
     const seriesMes = sum(T, (t) => t.series);
     const volMes = sum(T, (t) => t.volume);
     const durMes = sum(T, (t) => t.duracaoMin);
     const musc = agregarMusculos(T);
+    const totalSeriesMusc = sum(musc.entries, (e) => e.val);
 
-    const cMusc = chartBox(260);
-    const cSess = chartBox(260);
+    // Gráfico redondo (donut) de músculos treinados no mês com legenda fixa ao lado
+    const donutMusc = buildDonutWidget(
+      musc.entries.map((e) => ({ label: e.label, value: e.val })),
+      'Séries',
+      totalSeriesMusc + ' séries',
+      'série',
+      'séries'
+    );
+
+    // Gráfico redondo (donut) de distribuição por tipo de treino no mês com legenda fixa ao lado
+    const porSplit = {};
+    T.forEach((t) => {
+      const k = String(t.titulo || 'Outro').trim();
+      porSplit[k] = (porSplit[k] || 0) + 1;
+    });
+    const donutSplit = buildDonutWidget(
+      Object.entries(porSplit).map(([label, value]) => ({ label, value })).slice(0, 8),
+      monthLabel(mesAtual),
+      T.length + (T.length === 1 ? ' treino' : ' treinos'),
+      'treino',
+      'treinos'
+    );
+
+    const cVol = chartBox(250);
+    const cSess = chartBox(250);
+    const exWidget = buildExerciseProgressWidget(allT, () => renderTreinos());
+    const ult = T[0] || allT[0];
+
+    // Tabela filtrável de sessões do mês atual
+    const tbodyWrap = h('div');
+    const countLabel = h('span', { class: 'muted small' });
+    function drawSessoes() {
+      const q = normStr(treinoBusca);
+      const list = T.filter((t) => {
+        if (!q) return true;
+        const exTxt = (t.detalhes || []).map((e) => e.n || e.nome || '').join(' ');
+        return normStr((t.titulo || '') + ' ' + fmtDate(t.data) + ' ' + exTxt).includes(q);
+      });
+      countLabel.textContent = list.length + ' de ' + T.length + (T.length === 1 ? ' sessão' : ' sessões');
+      mount(tbodyWrap, table([
+        { key: 'data', label: 'Data', fmt: fmtDate },
+        { key: 'titulo', label: 'Treino', render: (r) => h('div', {},
+          h('b', {}, r.titulo || 'Treino'),
+          r.detalhes && r.detalhes.length
+            ? h('span', { class: 'sub-cell' }, r.detalhes.slice(0, 4).map((e) => (e.n || e.nome) + (e.max ? ' (' + fmt1(e.max) + 'kg)' : '')).join(' · ') + (r.detalhes.length > 4 ? ' …' : ''))
+            : null) },
+        { key: 'exercicios', label: 'Exercícios', align: 'right' },
+        { key: 'series', label: 'Séries', align: 'right' },
+        { key: 'volume', label: 'Volume', align: 'right', fmt: (v) => v ? Math.round(v).toLocaleString('pt-BR') + ' kg' : '—' },
+        { key: 'duracaoMin', label: 'Duração', align: 'right', fmt: (v) => (v ? v + ' min' : '—') }
+      ], list, { onEdit: editTreino, empty: T.length ? 'Nenhum treino encontrado para essa busca.' : 'Nenhum treino registrado ainda em ' + monthLabel(mesAtual) + '. Meses anteriores ficam na aba Histórico.' }));
+    }
+
+    const filterBar = h('div', { class: 'filter-bar' },
+      h('input', { type: 'search', placeholder: 'Buscar treino, data ou exercício…', value: treinoBusca, oninput: (e) => { treinoBusca = e.target.value; drawSessoes(); } }),
+      h('span', { class: 'spacer' }),
+      countLabel);
 
     mount(view,
       h('div', { class: 'summary-strip' },
-        h('span', { class: 'summary-chip' }, 'Mês exibido: ', h('b', {}, monthLabel(mesAtual)), ' (somente treinos deste mês)'),
-        h('span', { class: 'summary-chip' }, 'Sequência geral: ', h('b', {}, streak + (streak === 1 ? ' semana' : ' semanas'))),
+        h('span', { class: 'summary-chip' }, 'Mês exibido: ', h('b', {}, monthLabel(mesAtual))),
+        h('span', { class: 'summary-chip' }, 'Séries no mês: ', h('b', {}, String(seriesMes)), T.length ? ' (média ' + Math.round(seriesMes / T.length) + '/treino)' : ''),
+        durMes ? h('span', { class: 'summary-chip' }, 'Tempo no mês: ', h('b', {}, (Math.round(durMes / 60 * 10) / 10).toLocaleString('pt-BR') + ' h')) : null,
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editTreino() }, '+ Manual'),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: importarHevy }, 'Importar CSV'),
         h('button', { class: 'btn sm', type: 'button', onclick: (e) => busy(e.target, sincronizar) }, 'Sincronizar com Hevy')),
       h('div', { class: 'grid g4' },
-        kpi('Treinos em ' + monthLabel(mesAtual), String(T.length), 'meta: ~' + Math.round(metaSem * 4) + '/mês (' + metaSem + '/sem.)', T.length >= metaSem * 4 ? 'ok' : 'accent'),
-        kpi('Séries no mês', String(seriesMes), T.length ? 'média ' + Math.round(seriesMes / T.length) + ' séries/treino' : 'nenhum treino ainda'),
-        kpi('Volume no mês', Math.round(volMes).toLocaleString('pt-BR') + ' kg', durMes ? Math.round(durMes / 60 * 10) / 10 + 'h totais na academia' : 'soma carga × reps'),
-        kpi('Último treino', T[0] ? fmtDate(T[0].data) : '—', T[0] ? T[0].titulo + (T[0].duracaoMin ? ' · ' + T[0].duracaoMin + ' min' : '') : 'sem treinos neste mês')),
-      T.length ? h('div', { class: 'grid g2' },
-        section('Músculos treinados em ' + monthLabel(mesAtual) + ' (séries)', [
+        kpi('Treinos em ' + monthLabel(mesAtual), String(T.length), 'meta ~' + Math.round(metaSem * 4) + '/mês · total geral: ' + allT.length, T.length >= metaSem * 4 ? 'ok' : 'accent'),
+        kpi('Média por semana', mediaSem.toLocaleString('pt-BR', { maximumFractionDigits: 1 }), 'últimas 12 sem. · sequência: ' + streak + (streak === 1 ? ' sem.' : ' sem.'), mediaSem >= metaSem ? 'ok' : 'warn'),
+        kpi('Volume desta semana', Math.round(volSem[11]).toLocaleString('pt-BR') + ' kg', 'sem. ant.: ' + Math.round(volSem[10]).toLocaleString('pt-BR') + ' kg · mês: ' + Math.round(volMes).toLocaleString('pt-BR') + ' kg'),
+        kpi('Último treino', ult ? fmtDate(ult.data) : '—', ult ? ult.titulo + (ult.duracaoMin ? ' · ' + ult.duracaoMin + ' min' : '') : 'sem treinos registrados')),
+      h('div', { class: 'grid g2' },
+        section('Músculos treinados em ' + monthLabel(mesAtual), [
           musc.usandoEst > 0 && !musc.usandoReais ? h('span', { class: 'tag warn' }, 'estimado pelo split') : h('span', { class: 'tag ok' }, 'exercícios Hevy')
         ],
-          cMusc,
+          donutMusc.el,
           musc.usandoEst > 0 && !musc.usandoReais
-            ? h('p', { class: 'muted small', style: 'margin:8px 0 0' }, 'Clique em "Sincronizar com Hevy" (com o backend atualizado) para contar exatamente as séries de cada exercício.')
+            ? h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'Clique em "Sincronizar com Hevy" (com o backend atualizado) para contar exatamente as séries de cada exercício.')
             : null),
-        section('Volume por sessão (' + monthLabel(mesAtual) + ')', null, cSess)) : null,
-      section('Sessões de ' + monthLabel(mesAtual), [h('span', { class: 'tag' }, T.length + (T.length === 1 ? ' sessão' : ' sessões'))],
-        table([
-          { key: 'data', label: 'Data', fmt: fmtDate },
-          { key: 'titulo', label: 'Treino', render: (r) => h('div', {},
-            h('b', {}, r.titulo || 'Treino'),
-            r.detalhes && r.detalhes.length
-              ? h('span', { class: 'sub-cell' }, r.detalhes.slice(0, 4).map((e) => (e.n || e.nome) + (e.max ? ' (' + fmt1(e.max) + 'kg)' : '')).join(' · ') + (r.detalhes.length > 4 ? ' …' : ''))
-              : null) },
-          { key: 'exercicios', label: 'Exercícios', align: 'right' },
-          { key: 'series', label: 'Séries', align: 'right' },
-          { key: 'volume', label: 'Volume', align: 'right', fmt: (v) => v ? Math.round(v).toLocaleString('pt-BR') + ' kg' : '—' },
-          { key: 'duracaoMin', label: 'Duração', align: 'right', fmt: (v) => (v ? v + ' min' : '—') }
-        ], T, { onEdit: editTreino, empty: 'Nenhum treino registrado ainda em ' + monthLabel(mesAtual) + '. Meses anteriores ficam na aba Histórico.' })));
+        section('Distribuição de treinos (' + monthLabel(mesAtual) + ')', null, donutSplit.el)),
+      h('div', { class: 'grid g2' },
+        section('Volume e frequência semanal (12 sem.)', null, cVol),
+        section('Volume por sessão (' + monthLabel(mesAtual) + ')', null, T.length ? cSess : h('p', { class: 'muted empty-line' }, 'Nenhum treino registrado em ' + monthLabel(mesAtual) + ' ainda.'))),
+      exWidget.el,
+      section('Sessões registradas em ' + monthLabel(mesAtual), [
+        h('span', { class: 'tag' }, T.length + (T.length === 1 ? ' sessão' : ' sessões'))
+      ],
+        h('p', { class: 'muted small', style: 'margin-top:0' }, 'Sincronização automática diária às 6h via API do Hevy (Hevy Pro). Meses anteriores ficam organizados na aba Histórico.'),
+        filterBar,
+        tbodyWrap));
+
+    drawSessoes();
+    donutMusc.draw();
+    donutSplit.draw();
+    exWidget.draw();
+
+    const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
+    chart(cVol.querySelector('canvas'), {
+      type: 'bar',
+      data: {
+        labels: weeks.map(fmtDate),
+        datasets: [
+          { label: 'Volume (kg)', data: volSem, yAxisID: 'y', borderRadius: 5 },
+          { label: 'Treinos/sem.', data: freqSem, type: 'line', yAxisID: 'y1', tension: 0.25 }
+        ]
+      },
+      options: {
+        scales: {
+          y: { position: 'left', title: { display: true, text: 'Volume (kg)', color: muted } },
+          y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { stepSize: 1, color: muted }, title: { display: true, text: 'Treinos', color: muted } }
+        }
+      }
+    });
 
     if (T.length) {
-      drawMuscleChart(cMusc.querySelector('canvas'), musc.entries);
       const crono = T.slice().reverse();
       chart(cSess.querySelector('canvas'), {
         type: 'bar',
@@ -565,14 +718,20 @@
       };
     });
 
-    // Painel detalhado do mês clicado
+    // Painel detalhado do mês clicado (com gráfico redondo de músculos + legenda fixa)
     let detalheMesEl = null;
-    const cDetMusc = chartBox(240);
-    let detMuscEntries = [];
+    let donutDetMusc = null;
     if (histMesAberto && mesesMap[histMesAberto]) {
       const listM = mesesMap[histMesAberto];
       const mInfo = agregarMusculos(listM);
-      detMuscEntries = mInfo.entries;
+      const totSer = sum(mInfo.entries, (e) => e.val);
+      donutDetMusc = buildDonutWidget(
+        mInfo.entries.map((e) => ({ label: e.label, value: e.val })),
+        'Séries',
+        totSer + ' séries',
+        'série',
+        'séries'
+      );
       detalheMesEl = section('Detalhes de ' + monthLabel(histMesAberto), [
         h('span', { class: 'tag info' }, listM.length + ' treinos · ' + sum(listM, (x) => x.series) + ' séries · ' + Math.round(sum(listM, (x) => x.volume)).toLocaleString('pt-BR') + ' kg'),
         h('button', { class: 'btn ghost sm', type: 'button', onclick: () => { histMesAberto = null; renderHistorico(); } }, '✕ Fechar mês')
@@ -580,7 +739,7 @@
         h('div', { class: 'grid g2' },
           h('div', {},
             h('div', { class: 'split-heading' }, h('h3', {}, 'Músculos treinados em ' + monthLabel(histMesAberto))),
-            detMuscEntries.length ? cDetMusc : h('p', { class: 'muted small' }, 'Sem dados de séries.')),
+            donutDetMusc.el),
           h('div', {},
             h('div', { class: 'split-heading' }, h('h3', {}, 'Sessões do mês')),
             table([
@@ -591,40 +750,8 @@
             ], listM, { onEdit: editTreino }))));
     }
 
-    // Evolução de cargas (PRs por exercício ao longo de todo o histórico)
-    const exMap = {};
-    allT.slice().reverse().forEach((t) => {
-      (t.detalhes || []).forEach((ex) => {
-        const nome = String(ex.n || ex.nome || '').trim();
-        if (!nome) return;
-        if (!exMap[nome]) exMap[nome] = [];
-        exMap[nome].push({ data: t.data, max: Number(ex.max) || 0, rm: Number(ex.rm) || 0, s: Number(ex.s) || 0 });
-      });
-    });
-    const exNames = Object.keys(exMap).sort((a, b) => exMap[b].length - exMap[a].length);
-    if (exNames.length && (!exSelecionado || !exMap[exSelecionado])) exSelecionado = exNames[0];
-
     const cEvol = chartBox(250);
-    const cEx = chartBox(230);
-
-    let exCard = null;
-    if (exNames.length) {
-      const pts = exMap[exSelecionado] || [];
-      const prCarga = Math.max(...pts.map((p) => p.max), 0);
-      const prRm = Math.max(...pts.map((p) => p.rm), 0);
-      const firstPt = pts[0], lastPt = pts[pts.length - 1];
-      const deltaCarga = firstPt && lastPt ? lastPt.max - firstPt.max : 0;
-      exCard = section('Evolução de carga por exercício (PRs históricos)', [
-        h('select', { onchange: (e) => { exSelecionado = e.target.value; renderHistorico(); } },
-          exNames.map((n) => h('option', { value: n, selected: n === exSelecionado }, n + ' (' + exMap[n].length + '×)')))
-      ],
-        h('div', { class: 'kv-grid', style: 'margin-bottom:14px' },
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Recorde de carga (PR)'), h('div', { class: 'v' }, prCarga ? fmt1(prCarga) + ' kg' : 'peso corporal')),
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Melhor 1RM estimado'), h('div', { class: 'v' }, prRm ? fmt1(prRm) + ' kg' : '—')),
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Última carga'), h('div', { class: 'v' }, lastPt && lastPt.max ? fmt1(lastPt.max) + ' kg' : '—'), h('div', { class: 'sub-cell' }, lastPt ? fmtDate(lastPt.data) : '')),
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Progressão'), h('div', { class: 'v', style: 'color:' + (deltaCarga >= 0 ? 'var(--ok)' : 'var(--warn)') }, (deltaCarga > 0 ? '+' : '') + fmt1(deltaCarga) + ' kg'), h('div', { class: 'sub-cell' }, pts.length + ' sessões'))),
-        cEx);
-    }
+    const exWidget = buildExerciseProgressWidget(allT, () => renderHistorico());
 
     mount(view,
       detalheMesEl,
@@ -643,11 +770,10 @@
             onclick: () => { histMesAberto = (histMesAberto === r.mes ? null : r.mes); renderHistorico(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
           }, histMesAberto === r.mes ? 'Aberto' : 'Abrir mês →') }
         ], resumoMeses, { empty: 'Nenhum treino registrado ainda.' })),
-      exCard);
+      exWidget.el);
 
-    if (detalheMesEl && detMuscEntries.length) {
-      drawMuscleChart(cDetMusc.querySelector('canvas'), detMuscEntries);
-    }
+    if (donutDetMusc) donutDetMusc.draw();
+    exWidget.draw();
 
     if (mesesCrono.length) {
       const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
@@ -665,20 +791,6 @@
             y: { position: 'left', title: { display: true, text: 'Volume (kg)', color: muted } },
             y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { stepSize: 2, color: muted }, title: { display: true, text: 'Treinos', color: muted } }
           }
-        }
-      });
-    }
-
-    if (exNames.length && exMap[exSelecionado]) {
-      const pts = exMap[exSelecionado];
-      chart(cEx.querySelector('canvas'), {
-        type: 'line',
-        data: {
-          labels: pts.map((p) => fmtDate(p.data)),
-          datasets: [
-            { label: 'Carga máx. (kg)', data: pts.map((p) => p.max) },
-            { label: '1RM estimado (kg)', data: pts.map((p) => p.rm), borderDash: [4, 4] }
-          ]
         }
       });
     }
