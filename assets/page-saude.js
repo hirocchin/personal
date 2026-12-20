@@ -23,6 +23,18 @@
     return ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6', '--c7', '--c8'].map((v) => cs.getPropertyValue(v).trim() || '#3ecf9e');
   }
 
+  /** Escurece um hex para criar o tom mais escuro correspondente da linha de meta */
+  function darkenHex(hex, factor) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return hex || '#1c7d5c';
+    const f = 1 - (factor ?? 0.36);
+    const n = parseInt(m[1], 16);
+    const r = Math.max(0, Math.round(((n >> 16) & 255) * f));
+    const g = Math.max(0, Math.round(((n >> 8) & 255) * f));
+    const b = Math.max(0, Math.round((n & 255) * f));
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
   const quem = (b) => b.pessoa || 'Vinicius';
   function listaPessoas() {
     const set = new Set(['Vinicius', 'Julia']);
@@ -442,17 +454,26 @@
 
     if (B.length > 1) {
       const labels = B.map((b) => fmtDate(b.data));
-      const ds1 = [{ label: 'Peso (kg)', data: B.map((b) => b.peso) }];
-      if (B.some((b) => b.massaMuscular)) ds1.push({ label: 'Massa muscular (kg)', data: B.map((b) => b.massaMuscular || null), spanGaps: true });
-      if (metaPeso) ds1.push({ label: 'Meta peso', data: B.map(() => metaPeso), pointRadius: 0, borderDash: [4, 4] });
+      const cols = paletteColors();
+      const corPeso = cols[0];
+      const corMme = cols[1];
+      const corGord = cols[2];
+      const corMuscTot = cols[5];
+
+      const ds1 = [{ label: 'Peso (kg)', data: B.map((b) => b.peso), color: corPeso }];
+      if (metaPeso) ds1.push({ label: 'Meta peso', data: B.map(() => metaPeso), color: darkenHex(corPeso, 0.36), pointRadius: 0, borderDash: [5, 4] });
+      if (B.some((b) => b.massaMuscular)) ds1.push({ label: 'Massa muscular total (kg)', data: B.map((b) => b.massaMuscular || null), color: corMuscTot, spanGaps: true });
+      if (B.some((b) => b.mme != null && b.mme !== '')) ds1.push({ label: 'Músculo esquelético — MME (kg)', data: B.map((b) => b.mme ?? null), color: corMme, spanGaps: true });
+      if (metaMme) ds1.push({ label: 'Meta MME', data: B.map(() => metaMme), color: darkenHex(corMme, 0.34), pointRadius: 0, borderDash: [5, 4] });
       chart(c1.querySelector('canvas'), { type: 'line', data: { labels, datasets: ds1 } });
 
       const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#8b97a8';
       const ds2 = [
-        { label: 'Gordura (%)', data: B.map((b) => b.gordura ?? null), yAxisID: 'y', spanGaps: true },
-        { label: 'Músculo esquelético (kg)', data: B.map((b) => b.mme ?? null), yAxisID: 'y1', spanGaps: true }
+        { label: 'Gordura (%)', data: B.map((b) => b.gordura ?? null), color: corGord, yAxisID: 'y', spanGaps: true }
       ];
-      if (metaMme) ds2.push({ label: 'Meta MME', data: B.map(() => metaMme), yAxisID: 'y1', pointRadius: 0, borderDash: [4, 4] });
+      if (metaGord) ds2.push({ label: 'Meta gordura (%)', data: B.map(() => metaGord), color: darkenHex(corGord, 0.34), yAxisID: 'y', pointRadius: 0, borderDash: [5, 4] });
+      ds2.push({ label: 'Músculo esquelético (kg)', data: B.map((b) => b.mme ?? null), color: corMme, yAxisID: 'y1', spanGaps: true });
+      if (metaMme) ds2.push({ label: 'Meta MME', data: B.map(() => metaMme), color: darkenHex(corMme, 0.34), yAxisID: 'y1', pointRadius: 0, borderDash: [5, 4] });
       chart(c2.querySelector('canvas'), {
         type: 'line',
         data: { labels, datasets: ds2 },
