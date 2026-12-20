@@ -9,7 +9,9 @@
     lanc: D.store('cartao_lanc'),
     regras: D.store('cartao_regras'),
     faturas: D.store('cartao_faturas'),
-    saldos: D.store('fin_saldos')
+    saldos: D.store('fin_saldos'),
+    notas: D.store('fiscal_notas'),
+    modelos: D.store('fiscal_modelos')
   };
 
   const COT_CACHE_KEY = 'dash.cotacoes.v1';
@@ -25,12 +27,14 @@
   let cot = loadCachedCot();
   let cotLoading = false;
   let cotError = '';
-  let st = {}, data = {}, view = null;
+  let st = {}, stFiscal = {}, data = {}, view = null;
   let current = 'visao';
   let donutMode = 'aplicacao'; // 'aplicacao' | 'objetivo' | 'instituicao'
   let cartaoMes = ym(today());
   let cartaoFiltroTexto = '';
   let cartaoFiltroCat = '__all__';
+  let notasAno = today().slice(0, 4);
+  let notasFiltroModelo = 'all';
   let plano = null;
 
   /* ---------------- utilitários ---------------- */
@@ -276,11 +280,13 @@
 
   /* ---------------- carga inicial ---------------- */
   async function reload() {
-    const [s, many] = await Promise.all([
+    const [s, sf, many] = await Promise.all([
       D.settings.get('personal'),
-      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa', 'fin_saldos', 'imovel_parcelas', 'imovel_reforma'] })
+      D.settings.get('fiscal').catch(() => ({})),
+      D.api('listMany', { cols: ['fin_orcamento', 'fin_esporadicas', 'cartao_lanc', 'cartao_regras', 'cartao_faturas', 'caixa', 'fin_saldos', 'imovel_parcelas', 'imovel_reforma', 'fiscal_notas', 'fiscal_modelos'] })
     ]);
     st = s;
+    stFiscal = sf || {};
     data = many.data;
     const mesesDisp = Array.from(new Set((data.cartao_lanc || []).map((r) => r.fatura || ym(r.data)))).sort().reverse();
     if (mesesDisp.length && !mesesDisp.includes(cartaoMes)) cartaoMes = mesesDisp[0];
@@ -290,7 +296,8 @@
     ['visao', 'Visão geral'],
     ['orcamento', 'Orçamento'],
     ['cartao', 'Cartão de crédito'],
-    ['plano', 'Plano mensal']
+    ['plano', 'Plano mensal'],
+    ['notas', 'Notas fiscais']
   ];
 
   function resolveTab(k) {
@@ -305,7 +312,7 @@
       h('div', { class: 'page-head' },
         h('div', {},
           h('h1', {}, 'Finanças'),
-          h('p', { class: 'muted' }, 'Patrimônio, metas, orçamento, cartão de crédito e plano mensal.'))),
+          h('p', { class: 'muted' }, 'Patrimônio, metas, orçamento, cartão de crédito, plano mensal e notas fiscais (Inteli / EXEC).'))),
       D.tabs(TABS, (k) => render(k)),
       view);
     mount(view, h('p', { class: 'muted' }, 'Carregando…'));
@@ -320,7 +327,7 @@
   function render(k) {
     if (k) current = resolveTab(k);
     if (!data.fin_orcamento) return;
-    const fn = { visao: renderVisao, orcamento: renderOrcamento, cartao: renderCartao, plano: renderPlano }[current] || renderVisao;
+    const fn = { visao: renderVisao, orcamento: renderOrcamento, cartao: renderCartao, plano: renderPlano, notas: renderNotas }[current] || renderVisao;
     fn();
   }
 
@@ -1571,6 +1578,166 @@
         section('Saldo devedor por ano', null, chartWrap)));
 
     atualizar();
+  }
+
+  /* ---------------- 5. NOTAS FISCAIS (MEI: INTELI, EXEC E DEMAIS SERVIÇOS PESSOAIS) ---------------- */
+  const TETOS_MEI = { 2026: 81000, 2027: 110000, 2028: 140000 };
+  const tetoMEI = (a) => Number((stFiscal.tetos || {})[a]) || TETOS_MEI[a] || Number(stFiscal.tetoAnual) || 81000;
+
+  function isNotaDungeon(n) {
+    if (!n) return false;
+    if (n.escopo === 'dungeon') return true;
+    if (n.escopo === 'pessoal') return false;
+    const txt = [n.modelo, n.nome, n.tomador, n.descricao, n.texto].filter(Boolean).join(' ');
+    return /dungeon/i.test(txt);
+  }
+
+  function renderNotas() {
+    const todas = data.fiscal_notas || [];
+    const notasPessoais = todas.filter((n) => !isNotaDungeon(n));
+    const notasDungeonAno = todas.filter((n) => isNotaDungeon(n) && String(n.emissao || '').slice(0, 4) === notasAno);
+    const anos = Array.from(new Set(notasPessoais.map((n) => String(n.emissao || '').slice(0, 4)).concat([today().slice(0, 4)]))).filter(Boolean).sort().reverse();
+    if (!anos.includes(notasAno)) notasAno = anos[0];
+
+    const doAno = notasPessoais.filter((n) => String(n.emissao || '').slice(0, 4) === notasAno).sort((a, b) => String(b.emissao).localeCompare(String(a.emissao)));
+    const modelosUsados = Array.from(new Set(doAno.map((n) => n.modelo).filter(Boolean))).sort();
+    const exibidas = notasFiltroModelo === 'all' ? doAno : doAno.filter((n) => n.modelo === notasFiltroModelo);
+
+    const teto = tetoMEI(notasAno);
+    const totalPessoal = sum(doAno, (n) => n.valor);
+    const totalDungeon = sum(notasDungeonAno, (n) => n.valor);
+    const totalCnpj = totalPessoal + totalDungeon;
+    const mesesPassados = notasAno === today().slice(0, 4) ? Number(today().slice(5, 7)) : 12;
+    const projecao = mesesPassados ? (totalCnpj / mesesPassados) * 12 : 0;
+    const ratio = teto > 0 ? totalCnpj / teto : 0;
+    const meses = Array.from({ length: 12 }, (_, i) => notasAno + '-' + String(i + 1).padStart(2, '0'));
+    const box = chartBox(240);
+
+    const modSwitch = modelosUsados.length > 1 ? h('div', { class: 'seg-switch' },
+      [['all', 'Todos (' + doAno.length + ')']].concat(modelosUsados.map((m) => [m, m])).map(([k, lab]) =>
+        h('button', { type: 'button', class: notasFiltroModelo === k ? 'active' : '', onclick: () => { notasFiltroModelo = k; render(); } }, lab))) : null;
+
+    const per = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const preencher = (t) => String(t || '').replace(/\{PERIODO\}/g, per);
+    const modelosPessoais = (data.fiscal_modelos || []).filter((m) => !isNotaDungeon(m));
+
+    mount(view,
+      h('div', { class: 'row' },
+        h('label', { class: 'field', style: 'max-width:140px' },
+          h('span', {}, 'Ano'),
+          h('select', { onchange: (e) => { notasAno = e.target.value; notasFiltroModelo = 'all'; render(); } },
+            anos.map((a) => h('option', { value: a, selected: a === notasAno }, a)))),
+        h('span', { class: 'spacer' }),
+        h('a', { class: 'btn ghost sm', href: 'https://www.nfse.gov.br/EmissorNacional', target: '_blank', rel: 'noopener' }, 'Emissor Nacional ↗'),
+        h('button', { class: 'btn ghost sm', type: 'button', onclick: editTetoMEI }, 'Teto do MEI'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => editNotaFiscal() }, '+ Registrar nota')),
+      h('div', { class: 'grid g4' },
+        kpi('Faturado pessoal (' + notasAno + ')', brl(totalPessoal), doAno.length + ' notas (Inteli / EXEC)', 'accent'),
+        kpi('Uso do teto MEI', pct(ratio, 1), 'teto ' + brl(teto) + (totalDungeon > 0 ? ' · inclui ' + brl(totalDungeon) + ' Dungeon' : ''), ratio >= 1 ? 'err' : ratio >= 0.8 ? 'warn' : 'ok'),
+        kpi('Projeção anual (CNPJ)', brl(projecao), 'no ritmo atual (' + mesesPassados + 'm)', projecao > teto ? 'err' : projecao > teto * 0.8 ? 'warn' : 'ok'),
+        kpi('Margem até o teto', brl(Math.max(0, teto - totalCnpj)), projecao > teto ? 'atenção ao desenquadramento' : 'folga disponível', ratio >= 0.85 ? 'warn' : 'ok')),
+      section('Termômetro do teto MEI (' + notasAno + ')', [
+        h('span', { class: 'tag ' + (ratio >= 1 ? 'err' : ratio >= 0.8 ? 'warn' : 'ok') }, pct(ratio, 1) + ' usado')
+      ],
+        progress(ratio, ratio >= 1 ? 'err' : ratio >= 0.8 ? 'warn' : 'ok'),
+        h('div', { style: 'margin-top:14px' }, box),
+        h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'Notas de prestação de serviços pessoais (Inteli mensal, EXEC, etc.). Notas exclusivas da marca ficam em Dungeon Co. › Fiscal.')),
+      section('Notas fiscais pessoais (' + notasAno + ')', [modSwitch],
+        table([
+          { key: 'numero', label: 'Nº' },
+          { key: 'emissao', label: 'Emissão', fmt: fmtDate },
+          { key: 'modelo', label: 'Modelo', render: (n) => n.modelo ? h('span', { class: 'tag info' }, n.modelo) : '—' },
+          { key: 'descricao', label: 'Descrição' },
+          { key: 'valor', label: 'Valor', align: 'right', fmt: brl },
+          { key: 'pdf', label: 'PDF', render: (n) => (n.pdfId ? h('button', { class: 'btn ghost sm', type: 'button', onclick: (e) => busy(e.target, () => D.openFile(n.pdfId)) }, 'Abrir') : '—') }
+        ], exibidas, {
+          onEdit: editNotaFiscal,
+          empty: 'Nenhuma nota registrada em ' + notasAno + '.',
+          foot: exibidas.length ? h('tr', {},
+            h('td', { colspan: 4 }, 'Total exibido (' + exibidas.length + ' notas)'),
+            h('td', { class: 'right' }, brl(sum(exibidas, (n) => n.valor))),
+            h('td', { colspan: 2 })) : null
+        })),
+      section('Modelos prontos para o Emissor Nacional', [h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editModeloFiscal() }, '+ Novo modelo')],
+        h('p', { class: 'muted small', style: 'margin-top:0' }, 'Use {PERIODO} no texto para preencher automaticamente o mês atual. Clique em ⧉ para copiar cada campo.'),
+        modelosPessoais.length ? modelosPessoais.map((m) => h('div', { class: 'card', style: 'margin-top:12px' },
+          h('div', { class: 'card-head' }, h('h3', {}, m.nome), h('div', { class: 'row' },
+            h('button', { class: 'btn ghost sm', type: 'button', onclick: () => editModeloFiscal(m) }, 'Editar'),
+            h('button', { class: 'btn sm', type: 'button', onclick: () => editNotaFiscal(null, Object.assign({}, m, { texto: preencher(m.texto) })) }, 'Registrar nota com este modelo'))),
+          [['Tomador', m.tomador], ['Documento do tomador', m.documento], ['Código de tributação', m.codigo], ['Valor padrão', m.valor ? brl(m.valor) : ''], ['Descrição', preencher(m.texto)]]
+            .filter((x) => x[1]).map(([k, v]) => h('div', { class: 'list-item' }, h('span', { class: 'muted', style: 'min-width:170px' }, k), h('span', { style: 'flex:1' }, v),
+              h('button', { class: 'icon-btn sm', type: 'button', title: 'Copiar', onclick: () => D.copy(String(v)) }, '⧉')))))
+          : h('p', { class: 'muted' }, 'Nenhum modelo cadastrado ainda.')));
+
+    let acc = 0;
+    chart(box.querySelector('canvas'), {
+      type: 'bar',
+      money: true,
+      data: {
+        labels: meses.map(monthLabel),
+        datasets: [
+          { label: 'No mês', data: meses.map((m) => sum(doAno.filter((n) => ym(n.emissao) === m), (n) => n.valor)), borderRadius: 5 },
+          { label: 'Acumulado', type: 'line', data: meses.map((m) => (acc += sum(doAno.filter((n) => ym(n.emissao) === m), (n) => n.valor))) },
+          { label: 'Teto MEI', type: 'line', data: meses.map(() => teto), pointRadius: 0, borderDash: [4, 4] }
+        ]
+      }
+    });
+  }
+
+  async function editTetoMEI() {
+    await form({
+      title: 'Teto anual do MEI em ' + notasAno,
+      fields: [{ name: 'teto', label: 'Teto de ' + notasAno + ' (R$)', type: 'number', value: tetoMEI(notasAno) }],
+      onSubmit: async (v) => {
+        stFiscal = await D.settings.set('fiscal', { tetos: Object.assign({}, stFiscal.tetos || {}, { [notasAno]: Number(v.teto) }) });
+        toast('Teto do MEI atualizado.');
+        render();
+      }
+    });
+  }
+
+  async function editNotaFiscal(row, preset) {
+    row = row || {};
+    const m = Object.assign({}, preset || {});
+    const modelosPessoais = (data.fiscal_modelos || []).filter((x) => !isNotaDungeon(x));
+    await form({
+      title: row.id ? 'Editar nota fiscal' : 'Registrar nota fiscal emitida',
+      fields: [
+        { name: 'numero', label: 'Número', value: row.numero },
+        { name: 'emissao', label: 'Emissão', type: 'date', value: row.emissao || today(), required: true },
+        { name: 'modelo', label: 'Modelo', type: 'select', options: [''].concat(modelosPessoais.map((x) => x.nome)), value: row.modelo || m.nome || '' },
+        { name: 'tomador', label: 'Tomador', value: row.tomador || m.tomador },
+        { name: 'valor', label: 'Valor (R$)', type: 'number', value: row.valor ?? m.valor, required: true },
+        { name: 'descricao', label: 'Descrição do serviço', type: 'textarea', value: row.descricao || m.texto, full: true },
+        { name: 'pdf', label: row.pdfId ? 'Trocar PDF' : 'PDF da nota (opcional)', type: 'file', accept: 'application/pdf', full: true, hint: 'Fica salvo na pasta Notas Fiscais do Drive.' }
+      ],
+      onSubmit: async (v) => {
+        const out = Object.assign({}, row, v, { escopo: 'pessoal' });
+        delete out.pdf;
+        if (v.pdf) out.pdfId = (await D.upload('notas', v.pdf, { compress: false, name: 'NF_' + (v.numero || 'sn') + '_' + v.emissao + '.pdf' })).id;
+        upsert('fiscal_notas', await S.notas.save(out));
+        toast('Nota fiscal salva.');
+        render();
+      },
+      onDelete: row.id ? async () => { await S.notas.remove(row.id); drop('fiscal_notas', row.id); toast('Nota excluída.'); render(); } : null
+    });
+  }
+
+  async function editModeloFiscal(row) {
+    row = row || {};
+    await form({
+      title: row.id ? 'Editar modelo de nota' : 'Novo modelo de nota',
+      fields: [
+        { name: 'nome', label: 'Nome do modelo', value: row.nome, required: true },
+        { name: 'tomador', label: 'Tomador (razão social)', value: row.tomador },
+        { name: 'documento', label: 'CNPJ/CPF do tomador', value: row.documento },
+        { name: 'codigo', label: 'Código de tributação / NBS', value: row.codigo },
+        { name: 'valor', label: 'Valor padrão (R$)', type: 'number', value: row.valor },
+        { name: 'texto', label: 'Descrição do serviço', type: 'textarea', value: row.texto, full: true }
+      ],
+      onSubmit: async (v) => { upsert('fiscal_modelos', await S.modelos.save(Object.assign({}, row, v, { escopo: 'pessoal' }))); toast('Modelo salvo.'); render(); },
+      onDelete: row.id ? async () => { await S.modelos.remove(row.id); drop('fiscal_modelos', row.id); toast('Modelo excluído.'); render(); } : null
+    });
   }
 
   /* ---------------- util local ---------------- */
