@@ -241,6 +241,19 @@
   }
   document.addEventListener('themechange', () => render());
 
+  function alturaEfetiva(B, sa) {
+    return Number((sa && sa.altura) || 0) || Number(((B || []).find((x) => Number(x.altura) > 0) || {}).altura) || 0;
+  }
+
+  /** Meta automática de MME para perfil lean shredded (~48% do peso atlético IMC 24 para a altura) quando ainda não personalizada */
+  function metaMmeEfetiva(B, sa) {
+    if (sa && Number(sa.metaMme) > 0) return { val: Number(sa.metaMme), auto: false };
+    const alt = alturaEfetiva(B, sa);
+    if (!alt) return { val: 0, auto: false };
+    const pesoAtletico = Math.pow(alt / 100, 2) * 24;
+    return { val: Math.round(pesoAtletico * 0.48 * 2) / 2, auto: true };
+  }
+
   /* ==================== 1. BALANÇA (BIOIMPEDÂNCIA + META MME) ==================== */
   function renderBalanca() {
     const pessoas = listaPessoas();
@@ -260,7 +273,8 @@
     const sa = st.saude || {};
     const metaPeso = pessoa === 'Vinicius' ? Number(sa.metaPeso) || 0 : 0;
     const metaGord = pessoa === 'Vinicius' ? Number(sa.metaGordura) || 0 : 0;
-    const metaMme = pessoa === 'Vinicius' ? Number(sa.metaMme) || 0 : 0;
+    const mmeInfo = pessoa === 'Vinicius' ? metaMmeEfetiva(B, sa) : { val: 0, auto: false };
+    const metaMme = mmeInfo.val;
 
     const c1 = chartBox(260), c2 = chartBox(260);
     const fGord = last ? faixaGordura(last.gordura, pessoa) : null;
@@ -778,6 +792,9 @@
     const sa = st.saude || {};
     const B = sorted('Vinicius').map(enrichBal);
     const last = B[B.length - 1];
+    const altEf = alturaEfetiva(B, sa);
+    const mmeInfo = metaMmeEfetiva(B, sa);
+    const metaMme = mmeInfo.val;
     const T = (data.saude_treinos || []).slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
     const d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const trMes = T.filter((t) => t.data >= d30).length;
@@ -788,23 +805,26 @@
     mount(view,
       section('Metas de saúde e composição corporal', [h('button', { class: 'btn ghost sm', type: 'button', onclick: editMetas }, 'Editar metas')],
         h('div', { class: 'kv-grid' },
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Altura'), h('div', { class: 'v' }, sa.altura ? sa.altura + ' cm' : '—'), h('div', { class: 'sub-cell' }, last && last._imc ? 'IMC atual ' + fmt1(last._imc) : '')),
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de peso'), h('div', { class: 'v' }, sa.metaPeso ? fmt1(sa.metaPeso) + ' kg' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaPeso ? 'atual ' + fmt1(last.peso) + ' kg (' + deltaStr(last.peso, sa.metaPeso, ' kg') + ')' : '')),
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de gordura'), h('div', { class: 'v' }, sa.metaGordura ? fmt1(sa.metaGordura) + '%' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaGordura && last.gordura != null ? 'atual ' + fmt1(last.gordura) + '% (' + deltaStr(last.gordura, sa.metaGordura, ' p.p.') + ')' : '')),
-          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de músculo (MME)'), h('div', { class: 'v' }, sa.metaMme ? fmt1(sa.metaMme) + ' kg' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaMme && last.mme != null ? 'atual ' + fmt1(last.mme) + ' kg (' + deltaStr(last.mme, sa.metaMme, ' kg') + ')' : 'ref. saudável/atlética: 33–35 kg')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Altura'), h('div', { class: 'v' }, altEf ? altEf + ' cm' : '—'), h('div', { class: 'sub-cell' }, last && last._imc ? 'IMC atual ' + fmt1(last._imc) : '')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de peso'), h('div', { class: 'v' }, sa.metaPeso ? fmt1(sa.metaPeso) + ' kg' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaPeso ? 'atual ' + fmt1(last.peso) + ' kg (' + deltaStr(last.peso, sa.metaPeso, ' kg') + ')' : 'ref. lean shredded: ~72 kg')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de gordura'), h('div', { class: 'v' }, sa.metaGordura ? fmt1(sa.metaGordura) + '%' : '—'), h('div', { class: 'sub-cell' }, last && sa.metaGordura && last.gordura != null ? 'atual ' + fmt1(last.gordura) + '% (' + deltaStr(last.gordura, sa.metaGordura, ' p.p.') + ')' : 'ref. lean shredded: 11–13%')),
+          h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta de músculo (MME)' + (mmeInfo.auto ? ' · lean shredded' : '')), h('div', { class: 'v' }, metaMme ? fmt1(metaMme) + ' kg' : '—'), h('div', { class: 'sub-cell' }, last && metaMme && last.mme != null ? 'atual ' + fmt1(last.mme) + ' kg (' + deltaStr(last.mme, metaMme, ' kg') + ')' : 'faixa lean shredded (~48% do peso)')),
           h('div', { class: 'kv-box' }, h('div', { class: 'k' }, 'Meta semanal'), h('div', { class: 'v' }, metaSem + ' treinos/sem.'), h('div', { class: 'sub-cell' }, 'últimos 30d: ' + (trMes / 4.3).toFixed(1).replace('.', ',') + '/sem.')))),
       section('Análise por IA', [h('button', { class: 'btn sm', type: 'button', onclick: () => analisar(box) }, 'Gerar análise')], box));
   }
 
   async function editMetas() {
     const sa = st.saude || {};
+    const B = sorted('Vinicius');
+    const altEf = alturaEfetiva(B, sa);
+    const mmeEf = metaMmeEfetiva(B, sa).val;
     await form({
       title: 'Metas de saúde e composição corporal',
       fields: [
-        { name: 'altura', label: 'Altura (cm)', type: 'number', value: sa.altura },
+        { name: 'altura', label: 'Altura (cm)', type: 'number', value: sa.altura || altEf || '' },
         { name: 'metaPeso', label: 'Meta de peso (kg)', type: 'number', value: sa.metaPeso },
         { name: 'metaGordura', label: 'Meta de gordura (%)', type: 'number', value: sa.metaGordura },
-        { name: 'metaMme', label: 'Meta de músculo esquelético — MME (kg)', type: 'number', value: sa.metaMme, hint: 'Faixa atlética masculina ~44–48% do peso (ex.: 33 a 35 kg).' },
+        { name: 'metaMme', label: 'Meta de músculo esquelético — MME (kg)', type: 'number', value: sa.metaMme || mmeEf || '', hint: 'Sugerido lean shredded para sua altura: ' + (mmeEf ? fmt1(mmeEf) + ' kg (~48% do peso).' : '35 kg.') },
         { name: 'metaTreinosSem', label: 'Meta de treinos por semana', type: 'number', value: sa.metaTreinosSem ?? 3 }
       ],
       onSubmit: async (v) => { st = await D.settings.set('personal', { saude: v }); toast('Metas salvas.'); render(); }
@@ -856,8 +876,8 @@
       'Você é um educador físico e nutricionista esportivo experiente. Responda em português do Brasil, de forma objetiva, técnica mas prática, sem diagnóstico médico e sem inventar números.',
       '',
       'PERFIL E METAS:',
-      '- Altura: ' + (sa.altura || '?') + ' cm',
-      '- Meta de peso: ' + (sa.metaPeso || 'não definida') + ' kg | Meta de gordura: ' + (sa.metaGordura || 'não definida') + '% | Meta de MME: ' + (sa.metaMme || 'não definida') + ' kg | Meta de treinos: ' + (sa.metaTreinosSem || 3) + '/semana',
+      '- Altura: ' + (alturaEfetiva(B, sa) || '?') + ' cm',
+      '- Meta de peso: ' + (sa.metaPeso || 'não definida') + ' kg | Meta de gordura: ' + (sa.metaGordura || 'não definida') + '% | Meta de MME: ' + (metaMmeEfetiva(B, sa).val || 'não definida') + ' kg (perfil lean shredded) | Meta de treinos: ' + (sa.metaTreinosSem || 3) + '/semana',
       '- Frequência real Hevy: ' + tr30 + ' treinos nos últimos 30d (' + (tr30 / 4.3).toFixed(1) + '/sem), ' + tr90 + ' nos últimos 90d, sequência: ' + streak + ' semanas.',
       musc30.entries.length ? ('- Séries por grupo muscular (30d): ' + musc30.entries.map((e) => e.label + '=' + e.val).join(', ')) : '',
       '',
