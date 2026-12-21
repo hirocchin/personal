@@ -1,0 +1,96 @@
+package com.hirocchin.vivarioaxie
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class VivarioAlert(
+    val id: String,
+    val ts: Long,
+    val title: String,
+    val message: String,
+    val priority: String
+)
+
+data class PollResult(
+    val ok: Boolean,
+    val alerts: List<VivarioAlert> = emptyList(),
+    val error: String? = null
+)
+
+object AlertClient {
+    private val mediaType = "text/plain; charset=utf-8".toMediaType()
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+
+    fun pollAlerts(appKey: String, sinceTs: Long): PollResult {
+        val payload = JSONObject().apply {
+            put("action", "vivarioPollAlerts")
+            put("appKey", appKey)
+            put("sinceTs", sinceTs)
+        }
+        return postJson(payload)
+    }
+
+    fun triggerTestAlert(appKey: String): PollResult {
+        val payload = JSONObject().apply {
+            put("action", "vivarioTestAlert")
+            put("appKey", appKey)
+        }
+        return postJson(payload)
+    }
+
+    private fun postJson(payload: JSONObject): PollResult {
+        return try {
+            val request = Request.Builder()
+                .url(AppPrefs.DEFAULT_EXEC_URL)
+                .post(payload.toString().toRequestBody(mediaType))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful || body.isBlank()) {
+                    return PollResult(ok = false, error = "HTTP ${response.code}")
+                }
+                val json = JSONObject(body)
+                if (!json.optBoolean("ok", false)) {
+                    val err = json.optString("error", "Erro desconhecido")
+                    return PollResult(ok = false, error = err)
+                }
+                val list = mutableListOf<VivarioAlert>()
+                val arr = json.optJSONArray("alerts")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        list.add(parseAlert(obj))
+                    }
+                }
+                val single = json.optJSONObject("alert")
+                if (single != null) {
+                    list.add(parseAlert(single))
+                }
+                PollResult(ok = true, alerts = list)
+            }
+        } catch (e: Exception) {
+            PollResult(ok = false, error = e.message ?: "Falha de rede")
+        }
+    }
+
+    private fun parseAlert(obj: JSONObject): VivarioAlert =
+        VivarioAlert(
+            id = obj.optString("id", System.currentTimeMillis().toString()),
+            ts = obj.optLong("ts", System.currentTimeMillis()),
+            title = obj.optString("title", "Vivário Axie"),
+            message = obj.optString("message", ""),
+            priority = obj.optString("priority", "default")
+        )
+}

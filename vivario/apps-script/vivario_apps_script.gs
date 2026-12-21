@@ -9,7 +9,7 @@
  *   - VIVARIO_TODO_FILE_ID        (ID do TODO.md na raiz do Google Drive, leitura automática)
  *   - VIVARIO_HARNESS_FILE_ID     (ID do harness_estado-atual.md no Drive, leitura automática)
  *   - VIVARIO_INTELI_CALENDAR_ID  (opcional: ID da agenda institucional, somente leitura)
- *   - VIVARIO_AUTO_LEVEL1         (opcional: "true" para Jesus remanejar [Vivário] sozinho em conflitos)
+ *   - VIVARIO_AUTO_LEVEL1         (opcional: "true" para Jesus remanejar [Axie] sozinho em conflitos)
  *   - VIVARIO_NTFY_TOPIC          (opcional: nome secreto do seu tópico no app ntfy.sh p/ push no celular)
  *   - VIVARIO_EMAIL_NOTIFY        (opcional: "true" para enviar aviso curto por e-mail quando houver alerta)
  *   - VIVARIO_APP_URL             (opcional: URL do seu Vivário p/ abrir ao tocar na notificação push)
@@ -27,7 +27,7 @@
  *
  * TRAVAS INVIOLÁVEIS NO SERVIDOR (G8 + Guardrails de Logística):
  *   - Fuso horário fixo: America/Sao_Paulo (nunca UTC).
- *   - Somente eventos com prefixo "[Vivário]" na agenda pessoal podem ser criados/movidos/apagados.
+ *   - Somente eventos com prefixo "[Axie]" na agenda pessoal podem ser criados/movidos/apagados.
  *   - Eventos manuais, terceiros, agenda Inteli e feriados são estritamente SOMENTE LEITURA.
  *   - Academia proibida entre 17h00 e 20h00.
  *   - Blocos produtivos densos bloqueados após 19h00 e na faixa noturna 20h30–23h00.
@@ -35,7 +35,7 @@
  */
 
 var VIVARIO_TZ = 'America/Sao_Paulo';
-var VIVARIO_PREFIX = '[Vivário]';
+var VIVARIO_PREFIX = '[Axie]';
 var VIVARIO_DAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX'];
 var VIVARIO_HOLIDAY_CAL = 'pt-br.brazilian#holiday@group.v.calendar.google.com';
 
@@ -331,7 +331,7 @@ function vivarioHandleCouncil_(body) {
   return { ok: true, text: text, model: model };
 }
 
-/* ---------- 3. Escrita Segura na Agenda Pessoal (somente [Vivário]) ---------- */
+/* ---------- 3. Escrita Segura na Agenda Pessoal (somente [Axie]) ---------- */
 
 function vivarioValidateServerGuardrails_(blk) {
   if (!blk || VIVARIO_DAYS.indexOf(blk.day) < 0) {
@@ -384,7 +384,7 @@ function vivarioHandleApplyCalendar_(body) {
       vivarioValidateServerGuardrails_(act.block);
       var evMove = cal.getEventById(act.block.calendarEventId);
       if (!evMove || evMove.getTitle().indexOf(VIVARIO_PREFIX) !== 0) {
-        throw new Error('Bloqueado (Nível 3): só é permitido mover eventos marcados com [Vivário].');
+        throw new Error('Bloqueado (Nível 3): só é permitido mover eventos marcados com [Axie].');
       }
       evMove.setTime(
         vivarioDateForDayKey_(act.block.day, act.block.startHour, weekOffset),
@@ -394,7 +394,7 @@ function vivarioHandleApplyCalendar_(body) {
     } else if (act.type === 'remove' && act.block && act.block.calendarEventId) {
       var evDel = cal.getEventById(act.block.calendarEventId);
       if (!evDel || evDel.getTitle().indexOf(VIVARIO_PREFIX) !== 0) {
-        throw new Error('Bloqueado (Nível 3): só é permitido apagar eventos marcados com [Vivário].');
+        throw new Error('Bloqueado (Nível 3): só é permitido apagar eventos marcados com [Axie].');
       }
       evDel.deleteEvent();
       applied++;
@@ -434,8 +434,8 @@ function vivarioFindSafeSlotServer_(dayBlocks, duration, kind, preferAfternoon) 
 /**
  * Roda a cada 15 min:
  * - Se nada mudou na agenda -> encerra em milissegundos (0 tokens!).
- * - Se um evento novo colidiu com um bloco [Vivário] e VIVARIO_AUTO_LEVEL1=true:
- *   Jesus remaneja o bloco [Vivário] para uma janela segura sozinho e manda push te avisando.
+ * - Se um evento novo colidiu com um bloco [Axie] e VIVARIO_AUTO_LEVEL1=true:
+ *   Jesus remaneja o bloco [Axie] para uma janela segura sozinho e manda push te avisando.
  * - Se não houver janela segura (Nível 2) -> manda push pedindo sua aprovação no Vivário.
  */
 function vivarioWatcherTrigger() {
@@ -475,7 +475,7 @@ function vivarioWatcherTrigger() {
         var safe = vivarioFindSafeSlotServer_(others, duration, blk.kind, blk.owner === 'dungeon');
         var targetDay = day;
 
-        // Se o dia atual estiver lotado, tenta realocar o bloco [Vivário] para outro dia útil livre da semana atual
+        // Se o dia atual estiver lotado, tenta realocar o bloco [Axie] para outro dia útil livre da semana atual
         if (!safe) {
           for (var dIdx = 0; dIdx < VIVARIO_DAYS.length; dIdx++) {
             var altDay = VIVARIO_DAYS[dIdx];
@@ -533,7 +533,7 @@ function vivarioWatcherTrigger() {
   } else {
     vivarioSendMobileAlert_(
       'Agenda atualizada',
-      'Detectei alteração na sua semana (' + blocks.length + ' eventos), sem conflitos com blocos [Vivário].',
+      'Detectei alteração na sua semana (' + blocks.length + ' eventos), sem conflitos com blocos [Axie].',
       'low'
     );
   }

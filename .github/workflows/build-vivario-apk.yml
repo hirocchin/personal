@@ -1,0 +1,56 @@
+name: Build Vivario Axie APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-vivario-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        working-directory: android-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk VivarioAxie.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VivarioAxie-APK
+          path: VivarioAxie.apk
+          retention-days: 90
+
+      - name: Publish direct download Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view vivario-apk >/dev/null 2>&1; then
+            gh release upload vivario-apk VivarioAxie.apk --clobber
+          else
+            gh release create vivario-apk VivarioAxie.apk \
+              --title "Vivário Axie (Android APK)" \
+              --notes "APK nativo do Vivário Axie com ícone da Silvia e notificações integradas ao Google Apps Script."
+          fi
