@@ -440,17 +440,36 @@ function vivarioWatcherTrigger() {
         var duration = Math.round((blk.endHour - blk.startHour) * 100) / 100;
         var others = dayBlocks.filter(function (o) { return o.id !== blk.id; });
         var safe = vivarioFindSafeSlotServer_(others, duration, blk.kind, blk.owner === 'dungeon');
+        var targetDay = day;
+
+        // Se o dia atual estiver lotado, tenta realocar o bloco [Vivário] para outro dia útil livre da semana atual
+        if (!safe) {
+          for (var dIdx = 0; dIdx < VIVARIO_DAYS.length; dIdx++) {
+            var altDay = VIVARIO_DAYS[dIdx];
+            if (altDay === day) continue;
+            var altBlocks = blocks.filter(function (b) { return b.day === altDay; });
+            if (blk.kind === 'gym' && altBlocks.some(function (b) { return b.kind === 'gym'; })) continue;
+            var altSafe = vivarioFindSafeSlotServer_(altBlocks, duration, blk.kind, blk.owner === 'dungeon');
+            if (altSafe) {
+              safe = altSafe;
+              targetDay = altDay;
+              break;
+            }
+          }
+        }
+
         if (safe) {
           var ev = cal.getEventById(blk.calendarEventId);
           if (ev && ev.getTitle().indexOf(VIVARIO_PREFIX) === 0) {
             ev.setTime(
-              vivarioDateForDayKey_(day, safe.startHour, 0),
-              vivarioDateForDayKey_(day, safe.endHour, 0)
+              vivarioDateForDayKey_(targetDay, safe.startHour, 0),
+              vivarioDateForDayKey_(targetDay, safe.endHour, 0)
             );
+            blk.day = targetDay;
             blk.startHour = safe.startHour;
             blk.endHour = safe.endHour;
             movedSummaries.push(
-              'Jesus moveu "' + blk.title + '" em ' + day + ' para ' + safe.startHour + 'h–' + safe.endHour + 'h (Nível 1).'
+              'Jesus moveu "' + blk.title + '" para ' + targetDay + ' ' + safe.startHour + 'h–' + safe.endHour + 'h (Nível 1).'
             );
             return;
           }
