@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private val executor = Executors.newSingleThreadExecutor()
-    private var hasAutoLaunched = false
+    private var launchedCustomTab = false
 
     private lateinit var tvStatus: TextView
     private lateinit var tvLastSync: TextView
@@ -97,10 +97,8 @@ class MainActivity : AppCompatActivity() {
 
         val openedFromNotification = intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false) == true
         if (openedFromNotification) {
-            hasAutoLaunched = true
             openVivarioInCustomTab()
-        } else if (savedInstanceState == null && !hasAutoLaunched && AppPrefs.getAppKey(this).isNotBlank() && AppPrefs.isAutoOpen(this)) {
-            hasAutoLaunched = true
+        } else if (savedInstanceState == null && AppPrefs.isAutoOpen(this)) {
             openVivarioInCustomTab()
         }
     }
@@ -108,13 +106,25 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false)) {
+        val openedFromNotification = intent.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false)
+        val isLauncherTap = intent.action == Intent.ACTION_MAIN
+        if (openedFromNotification || (isLauncherTap && AppPrefs.isAutoOpen(this))) {
+            openVivarioInCustomTab()
+        }
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        // If user returned from Custom Tab via Back button, show settings screen;
+        // if user left to Home screen and tapped app icon again, open Vivário directly!
+        if (!launchedCustomTab && AppPrefs.isAutoOpen(this)) {
             openVivarioInCustomTab()
         }
     }
 
     override fun onResume() {
         super.onResume()
+        launchedCustomTab = false
         refreshStatusUi()
     }
 
@@ -211,6 +221,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openVivarioInCustomTab() {
+        launchedCustomTab = true
         val uri = Uri.parse(AppPrefs.VIVARIO_URL)
         try {
             val colorParams = CustomTabColorSchemeParams.Builder()
