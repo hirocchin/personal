@@ -1,0 +1,19 @@
+{
+  "name": "Vivário Axie — Mentor de Execução Atômica",
+  "short_name": "Vivário Axie",
+  "description": "Conselho dos 5 Axies (Jesus, Papa, Sergio, Silvia e Juju) para rotina semanal e Google Calendar.",
+  "start_url": "/personal/vivario/",
+  "scope": "/personal/vivario/",
+  "display": "standalone",
+  "background_color": "#0b1611",
+  "theme_color": "#0b1611",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/personal/vivario/backup/portraits/8926940_jesus.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

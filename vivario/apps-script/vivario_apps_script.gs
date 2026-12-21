@@ -1,31 +1,37 @@
 /**
- * Vivário Axie — Módulo Google Apps Script (Mentor de Execução Atômica)
- * =====================================================================
- * Cole este arquivo como um novo arquivo .gs (ex.: Vivario.gs) no seu projeto
- * do Google Apps Script do hub `personal` (o mesmo da EXEC_URL em assets/core.js).
+ * Vivário Axie — Módulo Google Apps Script (Mentor de Execução Atômica v2)
+ * =========================================================================
+ * Cole este arquivo como `Vivario.gs` no projeto do Google Apps Script do hub `personal`.
+ * Zero segredos ou dados pessoais ficam no código; tudo vem das Propriedades do Script.
  *
- * PASSO 1 — Propriedades do Script (Configurações do Projeto -> Propriedades do script):
- *   - GEMINI_API_KEY              (obrigatória p/ IA real dos 5 Axies; use gemini-2.5-flash)
+ * PASSO 1 — Configurações do Projeto -> Propriedades do script:
+ *   - GEMINI_API_KEY              (obrigatória p/ IA real dos 5 Axies; padrão gemini-2.5-flash)
+ *   - VIVARIO_TODO_FILE_ID        (ID do TODO.md na raiz do Google Drive, leitura automática)
+ *   - VIVARIO_HARNESS_FILE_ID     (ID do harness_estado-atual.md no Drive, leitura automática)
  *   - VIVARIO_INTELI_CALENDAR_ID  (opcional: ID da agenda institucional, somente leitura)
+ *   - VIVARIO_AUTO_LEVEL1         (opcional: "true" para Jesus remanejar [Vivário] sozinho em conflitos)
+ *   - VIVARIO_NTFY_TOPIC          (opcional: nome secreto do seu tópico no app ntfy.sh p/ push no celular)
+ *   - VIVARIO_EMAIL_NOTIFY        (opcional: "true" para enviar aviso curto por e-mail quando houver alerta)
+ *   - VIVARIO_APP_URL             (opcional: URL do seu Vivário p/ abrir ao tocar na notificação push)
  *   - VIVARIO_MODEL               (opcional: padrão "gemini-2.5-flash")
- *   - VIVARIO_EMAIL_NOTIFY        (opcional: "true" para enviar resumo curto se o Calendar mudar)
  *
- * PASSO 2 — No switch(action) dentro do seu doPost(e), após autenticar o usuário, adicione:
- *   case 'vivarioSyncCalendar':  return jsonOut(vivarioHandleSyncCalendar_());
+ * PASSO 2 — No switch(action) do seu doPost(e), após autenticar o usuário Google, adicione:
+ *   case 'vivarioSyncCalendar':  return jsonOut(vivarioHandleSyncCalendar_(body));
  *   case 'vivarioCouncil':       return jsonOut(vivarioHandleCouncil_(body));
  *   case 'vivarioApplyCalendar': return jsonOut(vivarioHandleApplyCalendar_(body));
  *
- * PASSO 3 — Implantar -> Gerenciar implantações -> Nova versão.
- * PASSO 4 (opcional) — Execute uma vez `vivarioInstallTriggers()` para ligar o
- *   monitoramento automático a cada 15 min (0 chamadas à Gemini se a agenda não mudar).
+ * PASSO 3 — Implantar -> Gerenciar implantações -> Editar -> Nova versão -> Implantar.
+ * PASSO 4 (automação 24h) — Execute `vivarioInstallTriggers()` uma vez no editor:
+ *   - Monitor de 15 em 15 min (0 chamadas à Gemini se a agenda não mudar; resolve Nível 1 sozinho e envia push!)
+ *   - Lembretes leves opcionais de Segunda 07h30 e Sexta 16h20.
  *
- * REGRAS INVIOLÁVEIS APLICADAS NO SERVIDOR (G8 + Guardrails de Logística):
+ * TRAVAS INVIOLÁVEIS NO SERVIDOR (G8 + Guardrails de Logística):
  *   - Fuso horário fixo: America/Sao_Paulo (nunca UTC).
- *   - Apenas eventos com prefixo "[Vivário]" na agenda pessoal podem ser criados/movidos/apagados.
- *   - Eventos manuais, convites de terceiros, agenda do Inteli e feriados são ESTRITAMENTE somente leitura.
- *   - Academia bloqueada entre 17h00 e 20h00.
+ *   - Somente eventos com prefixo "[Vivário]" na agenda pessoal podem ser criados/movidos/apagados.
+ *   - Eventos manuais, terceiros, agenda Inteli e feriados são estritamente SOMENTE LEITURA.
+ *   - Academia proibida entre 17h00 e 20h00.
  *   - Blocos produtivos densos bloqueados após 19h00 e na faixa noturna 20h30–23h00.
- *   - Fins de semana protegidos (somente SEG a SEX).
+ *   - Almoço invisível 12h00–13h30 e fins de semana protegidos (somente SEG a SEX).
  */
 
 var VIVARIO_TZ = 'America/Sao_Paulo';
@@ -35,20 +41,21 @@ var VIVARIO_HOLIDAY_CAL = 'pt-br.brazilian#holiday@group.v.calendar.google.com';
 
 /* ---------- Utilitários de data (America/Sao_Paulo) ---------- */
 
-function vivarioGetWeekWindow_() {
+function vivarioGetWeekWindow_(weekOffset) {
+  var offset = Number(weekOffset) || 0;
   var now = new Date();
   var dayOfWeek = Number(Utilities.formatDate(now, VIVARIO_TZ, 'u')); // 1=Mon .. 7=Sun
-  var monday = new Date(now.getTime() - (dayOfWeek - 1) * 86400000);
+  var monday = new Date(now.getTime() - (dayOfWeek - 1) * 86400000 + offset * 7 * 86400000);
   var monStr = Utilities.formatDate(monday, VIVARIO_TZ, 'yyyy-MM-dd');
   var start = new Date(monStr + 'T00:00:00-03:00');
   var end = new Date(start.getTime() + 5 * 86400000 - 1000); // Sexta 23:59:59
-  return { start: start, end: end, mondayIso: monStr };
+  return { start: start, end: end, mondayIso: monStr, weekOffset: offset };
 }
 
-function vivarioDateForDayKey_(dayKey, hourDecimal) {
+function vivarioDateForDayKey_(dayKey, hourDecimal, weekOffset) {
   var idx = VIVARIO_DAYS.indexOf(dayKey);
   if (idx < 0) throw new Error('Dia inválido (somente SEG a SEX permitido).');
-  var win = vivarioGetWeekWindow_();
+  var win = vivarioGetWeekWindow_(weekOffset || 0);
   var dayDate = new Date(win.start.getTime() + idx * 86400000);
   var iso = Utilities.formatDate(dayDate, VIVARIO_TZ, 'yyyy-MM-dd');
   var hh = Math.floor(hourDecimal);
@@ -65,8 +72,12 @@ function vivarioToDecimalHour_(dateObj) {
 }
 
 function vivarioDayKeyOf_(dateObj) {
-  var u = Number(Utilities.formatDate(dateObj, VIVARIO_TZ, 'u')); // 1..7
+  var u = Number(Utilities.formatDate(dateObj, VIVARIO_TZ, 'u'));
   return u >= 1 && u <= 5 ? VIVARIO_DAYS[u - 1] : null;
+}
+
+function vivarioOverlaps_(aS, aE, bS, bE) {
+  return aS < bE && bS < aE;
 }
 
 function vivarioInferOwnerAndKind_(title, isInteliCal) {
@@ -86,19 +97,69 @@ function vivarioInferOwnerAndKind_(title, isInteliCal) {
   return { owner: 'boss', kind: 'meeting' };
 }
 
-/* ---------- 1. Sincronização de Leitura do Google Calendar ---------- */
+function vivarioReadDriveText_(fileId) {
+  if (!fileId) return '';
+  try {
+    return DriveApp.getFileById(fileId).getBlob().getDataAsString('UTF-8');
+  } catch (e) {
+    return '';
+  }
+}
 
-function vivarioHandleSyncCalendar_() {
+/* ---------- Push Notification no Celular (ntfy.sh + fallback e-mail) ---------- */
+
+function vivarioSendMobileAlert_(title, message, priority) {
   var props = PropertiesService.getScriptProperties();
+  var ntfyTopic = (props.getProperty('VIVARIO_NTFY_TOPIC') || '').trim();
+  var appUrl = (props.getProperty('VIVARIO_APP_URL') || '').trim();
+
+  if (ntfyTopic) {
+    try {
+      var headers = {
+        'Title': title,
+        'Priority': String(priority || 'default'),
+        'Tags': 'seedling,calendar'
+      };
+      if (appUrl) headers['Click'] = appUrl;
+      UrlFetchApp.fetch('https://ntfy.sh/' + encodeURIComponent(ntfyTopic), {
+        method: 'post',
+        headers: headers,
+        payload: message,
+        muteHttpExceptions: true
+      });
+    } catch (e) {
+      // ignora erro de rede temporário
+    }
+  }
+
+  if (props.getProperty('VIVARIO_EMAIL_NOTIFY') === 'true') {
+    try {
+      var me = Session.getEffectiveUser().getEmail();
+      if (me) {
+        MailApp.sendEmail(me, '[Vivário Axie] ' + title, message + (appUrl ? '\n\nAbrir Vivário: ' + appUrl : ''));
+      }
+    } catch (e) {
+      // ignora erro de envio
+    }
+  }
+}
+
+/* ---------- 1. Sincronização de Calendar + Drive (TODO.md + Harness) ---------- */
+
+function vivarioHandleSyncCalendar_(body) {
+  var props = PropertiesService.getScriptProperties();
+  var weekOffset = (body && Number(body.weekOffset)) || 0;
   var hasGeminiKey = Boolean(props.getProperty('GEMINI_API_KEY'));
   var inteliCalId = props.getProperty('VIVARIO_INTELI_CALENDAR_ID') || '';
-  var win = vivarioGetWeekWindow_();
+  var todoFileId = props.getProperty('VIVARIO_TODO_FILE_ID') || '';
+  var harnessFileId = props.getProperty('VIVARIO_HARNESS_FILE_ID') || '';
+  var pushConfigured = Boolean((props.getProperty('VIVARIO_NTFY_TOPIC') || '').trim() || props.getProperty('VIVARIO_EMAIL_NOTIFY') === 'true');
+  var win = vivarioGetWeekWindow_(weekOffset);
   var blocks = [];
 
   // Agenda pessoal (principal)
   var personalCal = CalendarApp.getDefaultCalendar();
-  var personalEvents = personalCal.getEvents(win.start, win.end);
-  personalEvents.forEach(function (ev) {
+  personalCal.getEvents(win.start, win.end).forEach(function (ev) {
     if (ev.isAllDayEvent()) return;
     var dayKey = vivarioDayKeyOf_(ev.getStartTime());
     if (!dayKey) return;
@@ -120,7 +181,7 @@ function vivarioHandleSyncCalendar_() {
     });
   });
 
-  // Agenda institucional Inteli (SOMENTE LEITURA, se configurada)
+  // Agenda institucional Inteli (SOMENTE LEITURA)
   if (inteliCalId) {
     try {
       var inteliCal = CalendarApp.getCalendarById(inteliCalId);
@@ -143,34 +204,51 @@ function vivarioHandleSyncCalendar_() {
           });
         });
       }
-    } catch (e) {
-      // ignora erro se agenda secundária não estiver acessível
-    }
+    } catch (e) {}
   }
 
-  // Feriados nacionais do Brasil (SOMENTE LEITURA)
+  // Feriados nacionais do Brasil (SOMENTE LEITURA, 3 semanas à frente)
   var holidays = [];
   try {
     var holCal = CalendarApp.getCalendarById(VIVARIO_HOLIDAY_CAL);
     if (holCal) {
-      var twoWeeksEnd = new Date(win.start.getTime() + 14 * 86400000);
-      holCal.getEvents(win.start, twoWeeksEnd).forEach(function (ev) {
+      var threeWeeksEnd = new Date(win.start.getTime() + 21 * 86400000);
+      holCal.getEvents(win.start, threeWeeksEnd).forEach(function (ev) {
         holidays.push({
           dateIso: Utilities.formatDate(ev.getStartTime(), VIVARIO_TZ, 'yyyy-MM-dd'),
           title: ev.getTitle()
         });
       });
     }
-  } catch (e) {
-    // ignora se calendário público não estiver assinado
-  }
+  } catch (e) {}
+
+  // Leitura de TODO.md e harness_estado-atual.md no Google Drive (somente leitura)
+  var todoMarkdown = vivarioReadDriveText_(todoFileId);
+  var harnessFull = vivarioReadDriveText_(harnessFileId);
+  var harnessExcerpt = harnessFull ? harnessFull.slice(0, 1400) : '';
+
+  // Consumir log de ações autônomas Nível 1 feitas em segundo plano pelo monitor
+  var autoLog = [];
+  try {
+    var rawLog = props.getProperty('VIVARIO_AUTO_LOG');
+    if (rawLog) {
+      autoLog = JSON.parse(rawLog);
+      props.deleteProperty('VIVARIO_AUTO_LOG');
+    }
+  } catch (e) {}
 
   return {
     ok: true,
+    weekOffset: weekOffset,
     weekStartIso: win.mondayIso,
     blocks: blocks,
     holidays: holidays,
-    hasGeminiKey: hasGeminiKey
+    todoMarkdown: todoMarkdown,
+    harnessExcerpt: harnessExcerpt,
+    driveConnected: Boolean(todoMarkdown || harnessExcerpt),
+    hasGeminiKey: hasGeminiKey,
+    pushConfigured: pushConfigured,
+    autoLog: autoLog
   };
 }
 
@@ -231,19 +309,23 @@ function vivarioValidateServerGuardrails_(blk) {
   if (!isFinite(s) || !isFinite(e) || e <= s) {
     throw new Error('Bloqueado: horário inválido.');
   }
-  if (blk.kind === 'gym' && s < 20 && e > 17) {
+  if (vivarioOverlaps_(s, e, 12, 13.5)) {
+    throw new Error('Bloqueado (Nível 3): faixa 12h00–13h30 reservada para almoço invisível.');
+  }
+  if (blk.kind === 'gym' && vivarioOverlaps_(s, e, 17, 20)) {
     throw new Error('Bloqueado (Nível 3): academia proibida entre 17h00 e 20h00.');
   }
   if ((blk.kind === 'deep_work' || blk.kind === 'production') && e > 19) {
     throw new Error('Bloqueado (Nível 3): nenhum bloco produtivo denso após 19h00.');
   }
-  if (s < 23 && e > 20.5) {
+  if (vivarioOverlaps_(s, e, 20.5, 23)) {
     throw new Error('Bloqueado (Nível 3): faixa 20h30–23h00 protegida.');
   }
 }
 
 function vivarioHandleApplyCalendar_(body) {
   var actions = (body && body.actions) || [];
+  var weekOffset = (body && Number(body.weekOffset)) || 0;
   if (!Array.isArray(actions) || actions.length === 0) {
     return { ok: true, applied: 0 };
   }
@@ -260,8 +342,8 @@ function vivarioHandleApplyCalendar_(body) {
       if (act.block.minFloor) desc.push('Piso Mínimo: ' + act.block.minFloor);
       cal.createEvent(
         title,
-        vivarioDateForDayKey_(act.block.day, act.block.startHour),
-        vivarioDateForDayKey_(act.block.day, act.block.endHour),
+        vivarioDateForDayKey_(act.block.day, act.block.startHour, weekOffset),
+        vivarioDateForDayKey_(act.block.day, act.block.endHour, weekOffset),
         { description: desc.join('\n') }
       );
       applied++;
@@ -272,8 +354,8 @@ function vivarioHandleApplyCalendar_(body) {
         throw new Error('Bloqueado (Nível 3): só é permitido mover eventos marcados com [Vivário].');
       }
       evMove.setTime(
-        vivarioDateForDayKey_(act.block.day, act.block.startHour),
-        vivarioDateForDayKey_(act.block.day, act.block.endHour)
+        vivarioDateForDayKey_(act.block.day, act.block.startHour, weekOffset),
+        vivarioDateForDayKey_(act.block.day, act.block.endHour, weekOffset)
       );
       applied++;
     } else if (act.type === 'remove' && act.block && act.block.calendarEventId) {
@@ -289,48 +371,153 @@ function vivarioHandleApplyCalendar_(body) {
   return { ok: true, applied: applied };
 }
 
-/* ---------- 4. Gatilho Agendado (Monitor de Alterações no Calendar) ---------- */
+/* ---------- 4. Automação 24h: Resolução Nível 1 no Servidor + Push ---------- */
+
+function vivarioFindSafeSlotServer_(dayBlocks, duration, kind, preferAfternoon) {
+  var candidates = preferAfternoon
+    ? [13.5, 14, 14.5, 15, 15.5, 16, 16.5, 17, 17.5, 8.5, 9, 9.5, 10]
+    : [8.5, 9, 9.5, 10, 10.5, 13.5, 14, 14.5, 15, 15.5, 16];
+
+  for (var i = 0; i < candidates.length; i++) {
+    var s = candidates[i];
+    var e = Math.round((s + duration) * 100) / 100;
+    if (vivarioOverlaps_(s, e, 12, 13.5)) continue;
+    if (vivarioOverlaps_(s, e, 20.5, 23)) continue;
+    if ((kind === 'deep_work' || kind === 'production') && e > 19) continue;
+    if (kind === 'gym' && vivarioOverlaps_(s, e, 17, 20)) continue;
+
+    var clash = false;
+    for (var j = 0; j < dayBlocks.length; j++) {
+      var o = dayBlocks[j];
+      if (vivarioOverlaps_(s, e, o.startHour, o.endHour)) { clash = true; break; }
+      if (kind === 'gym' && o.kind === 'campus' && o.startHour >= e && (o.startHour - e) < 0.9) { clash = true; break; }
+      if ((kind === 'deep_work' || kind === 'production') && o.kind === 'campus' && o.endHour <= s && (s - o.endHour) < 0.5) { clash = true; break; }
+    }
+    if (!clash) return { startHour: s, endHour: e };
+  }
+  return null;
+}
 
 /**
- * Roda a cada 15 min: se a agenda não mudou, encerra em milissegundos (0 tokens).
- * Se houve mudança, grava alerta no PropertiesService e opcionalmente envia 1 resumo curto por e-mail.
+ * Roda a cada 15 min:
+ * - Se nada mudou na agenda -> encerra em milissegundos (0 tokens!).
+ * - Se um evento novo colidiu com um bloco [Vivário] e VIVARIO_AUTO_LEVEL1=true:
+ *   Jesus remaneja o bloco [Vivário] para uma janela segura sozinho e manda push te avisando.
+ * - Se não houver janela segura (Nível 2) -> manda push pedindo sua aprovação no Vivário.
  */
 function vivarioWatcherTrigger() {
   var props = PropertiesService.getScriptProperties();
-  var sync = vivarioHandleSyncCalendar_();
+  var sync = vivarioHandleSyncCalendar_({ weekOffset: 0 });
+  var blocks = sync.blocks || [];
+
   var fingerprint = Utilities.base64Encode(
     Utilities.computeDigest(
       Utilities.DigestAlgorithm.SHA_256,
-      JSON.stringify(sync.blocks.map(function (b) { return b.day + b.startHour + b.endHour + b.title; }))
+      JSON.stringify(blocks.map(function (b) { return b.day + b.startHour + b.endHour + b.title; }))
     )
   );
   var prev = props.getProperty('VIVARIO_LAST_CAL_HASH') || '';
-  if (prev === fingerprint) return; // Sem mudança -> 0 chamadas à Gemini!
+  if (prev === fingerprint) return; // Sem mudança -> custo ZERO!
 
   props.setProperty('VIVARIO_LAST_CAL_HASH', fingerprint);
-  props.setProperty('VIVARIO_LAST_CHANGE_ISO', new Date().toISOString());
+  if (!prev) return; // Primeira execução apenas registra a assinatura inicial
 
-  if (props.getProperty('VIVARIO_EMAIL_NOTIFY') === 'true' && prev) {
-    var me = Session.getEffectiveUser().getEmail();
-    if (me) {
-      MailApp.sendEmail(
-        me,
-        '[Vivário Axie] Alteração detectada na sua Google Agenda',
-        'O monitor do Vivário detectou mudança na sua semana (' + sync.blocks.length +
-        ' eventos). Abra o Vivário para o Jesus e os Axies revisarem o encaixe.'
-      );
-    }
+  var autoEnabled = props.getProperty('VIVARIO_AUTO_LEVEL1') === 'true';
+  var cal = CalendarApp.getDefaultCalendar();
+  var movedSummaries = [];
+  var unresolvedConflicts = [];
+
+  VIVARIO_DAYS.forEach(function (day) {
+    var dayBlocks = blocks.filter(function (b) { return b.day === day; });
+    dayBlocks.forEach(function (blk) {
+      if (blk.source !== 'vivario' || !blk.calendarEventId) return;
+      var hasClash = dayBlocks.some(function (o) {
+        return o.id !== blk.id && vivarioOverlaps_(blk.startHour, blk.endHour, o.startHour, o.endHour);
+      });
+      if (!hasClash) return;
+
+      if (autoEnabled) {
+        var duration = Math.round((blk.endHour - blk.startHour) * 100) / 100;
+        var others = dayBlocks.filter(function (o) { return o.id !== blk.id; });
+        var safe = vivarioFindSafeSlotServer_(others, duration, blk.kind, blk.owner === 'dungeon');
+        if (safe) {
+          var ev = cal.getEventById(blk.calendarEventId);
+          if (ev && ev.getTitle().indexOf(VIVARIO_PREFIX) === 0) {
+            ev.setTime(
+              vivarioDateForDayKey_(day, safe.startHour, 0),
+              vivarioDateForDayKey_(day, safe.endHour, 0)
+            );
+            blk.startHour = safe.startHour;
+            blk.endHour = safe.endHour;
+            movedSummaries.push(
+              'Jesus moveu "' + blk.title + '" em ' + day + ' para ' + safe.startHour + 'h–' + safe.endHour + 'h (Nível 1).'
+            );
+            return;
+          }
+        }
+      }
+      unresolvedConflicts.push(day + ': conflito envolvendo "' + blk.title + '" (precisa da sua aprovação).');
+    });
+  });
+
+  if (movedSummaries.length > 0) {
+    var logArr = [];
+    try { logArr = JSON.parse(props.getProperty('VIVARIO_AUTO_LOG') || '[]'); } catch (e) {}
+    movedSummaries.forEach(function (s) {
+      logArr.push({ iso: new Date().toISOString(), summary: s });
+    });
+    props.setProperty('VIVARIO_AUTO_LOG', JSON.stringify(logArr.slice(-15)));
   }
+
+  if (movedSummaries.length > 0 || unresolvedConflicts.length > 0) {
+    var msgParts = [];
+    if (movedSummaries.length) msgParts.push('Ajustes automáticos (Nível 1):\n• ' + movedSummaries.join('\n• '));
+    if (unresolvedConflicts.length) msgParts.push('Aguardando sua decisão (Nível 2):\n• ' + unresolvedConflicts.join('\n• '));
+    vivarioSendMobileAlert_(
+      unresolvedConflicts.length ? 'Jesus precisa da sua aprovação' : 'Jesus ajustou sua agenda',
+      msgParts.join('\n\n'),
+      unresolvedConflicts.length ? 'high' : 'default'
+    );
+  } else {
+    vivarioSendMobileAlert_(
+      'Agenda atualizada',
+      'Detectei alteração na sua semana (' + blocks.length + ' eventos), sem conflitos com blocos [Vivário].',
+      'low'
+    );
+  }
+}
+
+function vivarioMondayReminderTrigger() {
+  vivarioSendMobileAlert_(
+    'Planejamento de Segunda',
+    'Bom dia! Abra o Vivário Axie para alinhar dias presenciais do Inteli e aprovar os blocos da semana com o Jesus.',
+    'default'
+  );
+}
+
+function vivarioFridayReminderTrigger() {
+  vivarioSendMobileAlert_(
+    'Fechamento de Sexta',
+    'Hora de fechar a semana sem culpa: confirme seus treinos, TODO.md e horas do Inteli no Vivário Axie.',
+    'default'
+  );
 }
 
 function vivarioInstallTriggers() {
   vivarioRemoveTriggers();
   ScriptApp.newTrigger('vivarioWatcherTrigger').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('vivarioMondayReminderTrigger').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).nearMinute(30).create();
+  ScriptApp.newTrigger('vivarioFridayReminderTrigger').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(16).nearMinute(20).create();
 }
 
 function vivarioRemoveTriggers() {
+  var handlers = {
+    vivarioWatcherTrigger: true,
+    vivarioMondayReminderTrigger: true,
+    vivarioFridayReminderTrigger: true
+  };
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'vivarioWatcherTrigger') {
+    if (handlers[t.getHandlerFunction()]) {
       ScriptApp.deleteTrigger(t);
     }
   });
