@@ -108,27 +108,39 @@ function vivarioReadDriveText_(fileId) {
 
 /* ---------- Push Notification no Celular (ntfy.sh + fallback e-mail) ---------- */
 
+function vivarioCleanNtfyTopic_(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^https?:\/\/ntfy\.sh\//i, '')
+    .replace(/^\/+|\/+$/g, '');
+}
+
 function vivarioSendMobileAlert_(title, message, priority) {
   var props = PropertiesService.getScriptProperties();
-  var ntfyTopic = (props.getProperty('VIVARIO_NTFY_TOPIC') || '').trim();
-  var appUrl = (props.getProperty('VIVARIO_APP_URL') || '').trim();
+  var ntfyTopic = vivarioCleanNtfyTopic_(props.getProperty('VIVARIO_NTFY_TOPIC'));
+  var appUrl = (props.getProperty('VIVARIO_APP_URL') || 'https://hirocchin.github.io/personal/vivario/').trim();
+  var prioNum = priority === 'high' ? 4 : priority === 'low' ? 2 : 3;
+  var results = { ntfy: 'desativado', email: 'desativado' };
 
   if (ntfyTopic) {
     try {
-      var headers = {
-        'Title': title,
-        'Priority': String(priority || 'default'),
-        'Tags': 'seedling,calendar'
-      };
-      if (appUrl) headers['Click'] = appUrl;
-      UrlFetchApp.fetch('https://ntfy.sh/' + encodeURIComponent(ntfyTopic), {
+      // POST JSON em https://ntfy.sh suporta acentos UTF-8 sem quebrar cabeçalhos HTTP!
+      var resp = UrlFetchApp.fetch('https://ntfy.sh', {
         method: 'post',
-        headers: headers,
-        payload: message,
+        contentType: 'application/json; charset=utf-8',
+        payload: JSON.stringify({
+          topic: ntfyTopic,
+          title: String(title || 'Vivário Axie'),
+          message: String(message || ''),
+          priority: prioNum,
+          tags: ['seedling', 'calendar'],
+          click: appUrl
+        }),
         muteHttpExceptions: true
       });
+      results.ntfy = 'HTTP ' + resp.getResponseCode() + ' (' + ntfyTopic + ')';
     } catch (e) {
-      // ignora erro de rede temporário
+      results.ntfy = 'ERRO: ' + (e && e.message || e);
     }
   }
 
@@ -137,11 +149,28 @@ function vivarioSendMobileAlert_(title, message, priority) {
       var me = Session.getEffectiveUser().getEmail();
       if (me) {
         MailApp.sendEmail(me, '[Vivário Axie] ' + title, message + (appUrl ? '\n\nAbrir Vivário: ' + appUrl : ''));
+        results.email = 'enviado';
       }
     } catch (e) {
-      // ignora erro de envio
+      results.email = 'ERRO: ' + (e && e.message || e);
     }
   }
+  return results;
+}
+
+function vivarioTestarPush() {
+  var props = PropertiesService.getScriptProperties();
+  var topic = vivarioCleanNtfyTopic_(props.getProperty('VIVARIO_NTFY_TOPIC'));
+  if (!topic) {
+    console.log('ATENÇÃO: propriedade VIVARIO_NTFY_TOPIC está vazia nas Propriedades do Script!');
+    return;
+  }
+  var res = vivarioSendMobileAlert_(
+    'Teste do Vivário Axie',
+    'Jesus falando: push funcionando no seu celular! Toque para abrir o Vivário.',
+    'high'
+  );
+  console.log('Resultado do teste push:', JSON.stringify(res));
 }
 
 /* ---------- 1. Sincronização de Calendar + Drive (TODO.md + Harness) ---------- */
