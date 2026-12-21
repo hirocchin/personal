@@ -118,14 +118,14 @@ function vivarioCleanNtfyTopic_(raw) {
 function vivarioSendMobileAlert_(title, message, priority) {
   var props = PropertiesService.getScriptProperties();
   var ntfyTopic = vivarioCleanNtfyTopic_(props.getProperty('VIVARIO_NTFY_TOPIC'));
+  var ntfyToken = String(props.getProperty('VIVARIO_NTFY_TOKEN') || '').trim();
   var appUrl = (props.getProperty('VIVARIO_APP_URL') || 'https://hirocchin.github.io/personal/vivario/').trim();
   var prioNum = priority === 'high' ? 4 : priority === 'low' ? 2 : 3;
   var results = { ntfy: 'desativado', email: 'desativado' };
 
   if (ntfyTopic) {
     try {
-      // POST JSON em https://ntfy.sh suporta acentos UTF-8 sem quebrar cabeçalhos HTTP!
-      var resp = UrlFetchApp.fetch('https://ntfy.sh', {
+      var reqOpts = {
         method: 'post',
         contentType: 'application/json; charset=utf-8',
         payload: JSON.stringify({
@@ -137,8 +137,12 @@ function vivarioSendMobileAlert_(title, message, priority) {
           click: appUrl
         }),
         muteHttpExceptions: true
-      });
-      results.ntfy = 'HTTP ' + resp.getResponseCode() + ' (' + ntfyTopic + ')';
+      };
+      if (ntfyToken) {
+        reqOpts.headers = { Authorization: 'Bearer ' + ntfyToken };
+      }
+      var resp = UrlFetchApp.fetch('https://ntfy.sh', reqOpts);
+      results.ntfy = 'HTTP ' + resp.getResponseCode() + ' (' + ntfyTopic + (ntfyToken ? ', autenticado' : ', anônimo') + ')';
     } catch (e) {
       results.ntfy = 'ERRO: ' + (e && e.message || e);
     }
