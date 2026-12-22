@@ -25,7 +25,7 @@ object NotificationHelper {
             "Vivário Axie · Conselho",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Avisos de rotina, conflitos de agenda e ajustes do Jesus"
+            description = "Avisos de rotina, conflitos de agenda e ajustes do Jarvis"
             enableVibration(true)
         }
         manager.createNotificationChannel(channel)

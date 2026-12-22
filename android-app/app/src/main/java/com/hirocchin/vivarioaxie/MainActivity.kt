@@ -39,7 +39,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 Toast.makeText(
                     this,
-                    "Permita notificações nas Configurações do Android para receber avisos do Jesus.",
+                    "Permita notificações nas Configurações do Android para receber avisos do Jarvis.",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
         tvStatus.text = when {
             !hasKey -> "Pendente: cole a chave de vivarioGerarChaveApp para ligar as notificações nativas."
             !hasPerm -> "Chave salva, mas falta permitir notificações neste aparelho. Toque em Salvar e ativar."
-            else -> "Ativo! O app verifica novos alertas do Jesus a cada 15 min direto no seu Apps Script."
+            else -> "Ativo! O app verifica novos alertas do Jarvis a cada 15 min direto no seu Apps Script."
         }
         tvLastSync.text = "Última verificação: ${AppPrefs.getLastSync(this)}"
     }

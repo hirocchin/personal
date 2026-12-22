@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Disponibilidade · Vivário Axie</title>
+  <link rel="icon" type="image/png" href="/personal/vivario/silvia-icon.png" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #0b1611; color: #eef6ef; padding: 18px; }
+    .wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: #12241b; border: 1px solid rgba(154, 224, 152, 0.25); border-radius: 16px; padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    h1 img { width: 34px; height: 34px; object-fit: contain; }
+    p { margin: 0; font-size: 13px; color: #9bb4a2; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .col { background: rgba(255,255,255,0.03); border: 1px solid rgba(154,224,152,0.16); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .col h3 { margin: 0; font-size: 13px; color: #68d375; text-align: center; }
+    .busy { background: rgba(240, 110, 110, 0.16); border: 1px solid rgba(240, 110, 110, 0.35); border-radius: 8px; padding: 5px 7px; font-size: 11.5px; color: #ffc2c2; text-align: center; }
+    .free { font-size: 11.5px; color: #9bf2a5; text-align: center; padding: 6px 0; }
+    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .full { grid-column: 1 / -1; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9bb4a2; }
+    input, select, textarea { width: 100%; background: rgba(255,255,255,0.07); border: 1px solid rgba(154,224,152,0.25); border-radius: 10px; padding: 9px 11px; color: #eef6ef; font: inherit; font-size: 13px; }
+    select option { background: #12241b; }
+    button { border: none; border-radius: 999px; padding: 10px 18px; background: #2b8347; color: #fff; font-weight: 700; cursor: pointer; font-size: 13.5px; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .msg { font-size: 13px; margin-top: 10px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1><img src="/personal/vivario/silvia-icon.png" alt="Axie" /> Disponibilidade da Semana (SEG–SEX)</h1>
+      <p>Visualização somente leitura de horários ocupados (sem detalhes privados). Sugira um horário abaixo para aprovação.</p>
+      <div id="grid" class="grid">Carregando disponibilidade...</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px;">Sugerir um horário na agenda</h2>
+      <p>Seu pedido será enviado para revisão do Jarvis e confirmação do Vinicius.</p>
+      <form id="reqForm" class="form">
+        <label>Seu nome<input id="fName" required placeholder="Ex.: Maria" /></label>
+        <label>Assunto<input id="fSubj" required placeholder="Ex.: Alinhamento projeto" /></label>
+        <label>Dia<select id="fDay"><option>SEG</option><option>TER</option><option selected>QUA</option><option>QUI</option><option>SEX</option></select></label>
+        <label>Início (hora)<input id="fStart" type="number" step="0.5" min="8" max="18" value="14" /></label>
+        <label class="full">Mensagem opcional<textarea id="fMsg" rows="2" placeholder="Detalhes ou link da reunião..."></textarea></label>
+        <div class="full"><button id="btnSend" type="submit">Enviar sugestão</button></div>
+      </form>
+      <div id="statusMsg" class="msg"></div>
+    </div>
+  </div>
+  <script>
+    const EXEC_URL = 'https://script.google.com/macros/s/AKfycbxx3n3OhSa_jC-3UkkU0P2tkfjbFSSrD7jxsh6VDhMBaTjTPBRY7WbQJMXNe4RXp79mUA/exec';
+    const CODE = new URLSearchParams(location.search).get('code') || '';
+    const DAYS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX'];
+    const fmt = (h) => String(Math.floor(h)).padStart(2,'0') + 'h' + (Math.round((h%1)*60) ? String(Math.round((h%1)*60)).padStart(2,'0') : '');
+
+    async function callApi(payload) {
+      const r = await fetch(EXEC_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload), redirect: 'follow' });
+      return r.json();
+    }
+
+    async function load() {
+      const grid = document.getElementById('grid');
+      if (!CODE) { grid.innerHTML = '<p>Link de convite incompleto (falta o código).</p>'; return; }
+      try {
+        const res = await callApi({ action: 'vivarioPublicSlots', code: CODE });
+        if (!res.ok) { grid.innerHTML = '<p>Código de convite inválido ou revogado.</p>'; return; }
+        grid.innerHTML = '';
+        for (const d of DAYS) {
+          const col = document.createElement('div');
+          col.className = 'col';
+          col.innerHTML = '<h3>' + d + '</h3>';
+          const items = (res.busy || []).filter((x) => x.day === d).sort((a,b) => a.startHour - b.startHour);
+          if (!items.length) {
+            col.innerHTML += '<div class="free">Sem bloqueios</div>';
+          } else {
+            for (const it of items) col.innerHTML += '<div class="busy">Ocupado · ' + fmt(it.startHour) + '–' + fmt(it.endHour) + '</div>';
+          }
+          grid.appendChild(col);
+        }
+      } catch { grid.innerHTML = '<p>Não foi possível carregar a disponibilidade.</p>'; }
+    }
+
+    document.getElementById('reqForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSend');
+      const msg = document.getElementById('statusMsg');
+      btn.disabled = true;
+      msg.textContent = 'Enviando pedido...';
+      try {
+        const start = Number(document.getElementById('fStart').value) || 14;
+        const res = await callApi({
+          action: 'vivarioSubmitVisitorRequest',
+          code: CODE,
+          visitorName: document.getElementById('fName').value.trim(),
+          subject: document.getElementById('fSubj').value.trim(),
+          day: document.getElementById('fDay').value,
+          startHour: start,
+          endHour: start + 1,
+          message: document.getElementById('fMsg').value.trim()
+        });
+        if (res.ok) {
+          msg.style.color = '#9bf2a5';
+          msg.textContent = '✓ Sugestão enviada! O Vinicius receberá um aviso para confirmar.';
+          document.getElementById('reqForm').reset();
+        } else {
+          msg.style.color = '#ffb0b0';
+          msg.textContent = res.error || 'Erro ao enviar.';
+        }
+      } catch {
+        msg.style.color = '#ffb0b0';
+        msg.textContent = 'Falha de conexão.';
+      } finally { btn.disabled = false; }
+    };
+    load();
+  </script>
+</body>
+</html>
