@@ -7,4 +7,5 @@
     <string name="shortcut_hoje_long">Cartão Hoje e Foco</string>
     <string name="shortcut_agenda_short">Agenda</string>
     <string name="shortcut_agenda_long">Abrir Agenda Semanal</string>
+    <string name="tile_jarvis_label">Jarvis</string>
 </resources>

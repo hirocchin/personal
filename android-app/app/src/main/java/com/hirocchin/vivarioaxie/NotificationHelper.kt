@@ -12,12 +12,14 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 
 object NotificationHelper {
     const val CHANNEL_ID = "vivario_axie_alerts"
     const val EXTRA_OPEN_VIVARIO = "open_vivario"
     const val EXTRA_OPEN_TAB = "open_tab"
+    const val QUICK_PROMPT_NOTIF_ID = 90421
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -114,6 +116,79 @@ object NotificationHelper {
             builder.addAction(0, "⚡ Piso", minPi)
         }
 
+        // Inline Direct Reply ("Responder") on every notification -> talks to Jarvis without opening the app!
+        builder.addAction(buildDirectReplyAction(context, idSeed, "Responder"))
+
+        NotificationManagerCompat.from(context).notify(idSeed, builder.build())
+    }
+
+    private fun buildDirectReplyAction(context: Context, idSeed: Int, buttonLabel: String): NotificationCompat.Action {
+        val replyIntent = Intent(context, DirectReplyReceiver::class.java).apply {
+            action = DirectReplyReceiver.ACTION_DIRECT_REPLY
+            putExtra(DirectReplyReceiver.EXTRA_NOTIF_ID, idSeed)
+        }
+        val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val replyPi = PendingIntent.getBroadcast(
+            context,
+            idSeed * 31 + 7,
+            replyIntent,
+            replyFlags
+        )
+        val remoteInput = RemoteInput.Builder(DirectReplyReceiver.KEY_DIRECT_REPLY)
+            .setLabel("Fale com Jarvis ou adicione tarefa...")
+            .build()
+
+        return NotificationCompat.Action.Builder(0, buttonLabel, replyPi)
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedReplies(true)
+            .build()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showQuickPrompt(context: Context) {
+        if (!canNotify(context)) return
+        ensureChannel(context)
+        val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.silvia_icon)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_axie)
+            .setLargeIcon(largeIcon)
+            .setContentTitle("Jarvis · Comando Rápido")
+            .setContentText("Toque em Responder para falar com Jarvis, anotar tarefa ou lançar horas.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .addAction(buildDirectReplyAction(context, QUICK_PROMPT_NOTIF_ID, "Responder"))
+        NotificationManagerCompat.from(context).notify(QUICK_PROMPT_NOTIF_ID, builder.build())
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showDirectReplyConfirmation(context: Context, idSeed: Int, replyText: String) {
+        if (!canNotify(context)) return
+        ensureChannel(context)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_VIVARIO, true)
+            putExtra(EXTRA_OPEN_TAB, "chat")
+        }
+        val openPi = PendingIntent.getActivity(
+            context,
+            idSeed + 99,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.silvia_icon)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_axie)
+            .setLargeIcon(largeIcon)
+            .setContentTitle("Jarvis respondeu")
+            .setContentText(replyText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(replyText))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(openPi)
         NotificationManagerCompat.from(context).notify(idSeed, builder.build())
     }
 }

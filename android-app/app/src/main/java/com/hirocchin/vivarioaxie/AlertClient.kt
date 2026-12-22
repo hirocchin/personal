@@ -24,6 +24,12 @@ data class PollResult(
     val error: String? = null
 )
 
+data class DirectCommandResult(
+    val ok: Boolean,
+    val reply: String = "",
+    val error: String? = null
+)
+
 object AlertClient {
     private val mediaType = "text/plain; charset=utf-8".toMediaType()
 
@@ -60,6 +66,33 @@ object AlertClient {
             put("status", status)
         }
         return postJson(payload).ok
+    }
+
+    fun sendDirectCommand(appKey: String, text: String): DirectCommandResult {
+        val payload = JSONObject().apply {
+            put("action", "vivarioDirectCommand")
+            put("appKey", appKey)
+            put("text", text)
+        }
+        return try {
+            val request = Request.Builder()
+                .url(AppPrefs.DEFAULT_EXEC_URL)
+                .post(payload.toString().toRequestBody(mediaType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful || body.isBlank()) {
+                    return DirectCommandResult(ok = false, error = "HTTP ${response.code}")
+                }
+                val json = JSONObject(body)
+                if (!json.optBoolean("ok", false)) {
+                    return DirectCommandResult(ok = false, error = json.optString("error", "Erro"))
+                }
+                DirectCommandResult(ok = true, reply = json.optString("reply", "Comando recebido pelo Jarvis!"))
+            }
+        } catch (e: Exception) {
+            DirectCommandResult(ok = false, error = e.message ?: "Falha de rede")
+        }
     }
 
     private fun postJson(payload: JSONObject): PollResult {
