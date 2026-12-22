@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_chat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_chat_short"
+        android:shortcutLongLabel="@string/shortcut_chat_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hirocchin.vivarioaxie"
+            android:targetClass="com.hirocchin.vivarioaxie.MainActivity">
+            <extra android:name="open_vivario" android:value="true" />
+            <extra android:name="open_tab" android:value="chat" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_hoje"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_hoje_short"
+        android:shortcutLongLabel="@string/shortcut_hoje_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hirocchin.vivarioaxie"
+            android:targetClass="com.hirocchin.vivarioaxie.MainActivity">
+            <extra android:name="open_vivario" android:value="true" />
+            <extra android:name="open_tab" android:value="hoje" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_agenda"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_agenda_short"
+        android:shortcutLongLabel="@string/shortcut_agenda_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hirocchin.vivarioaxie"
+            android:targetClass="com.hirocchin.vivarioaxie.MainActivity">
+            <extra android:name="open_vivario" android:value="true" />
+            <extra android:name="open_tab" android:value="agenda" />
+        </intent>
+    </shortcut>
+</shortcuts>

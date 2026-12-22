@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 object NotificationHelper {
     const val CHANNEL_ID = "vivario_axie_alerts"
     const val EXTRA_OPEN_VIVARIO = "open_vivario"
+    const val EXTRA_OPEN_TAB = "open_tab"
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -43,13 +44,23 @@ object NotificationHelper {
     }
 
     @SuppressLint("MissingPermission")
-    fun showAlert(context: Context, idSeed: Int, title: String, message: String, highPriority: Boolean) {
+    fun showAlert(
+        context: Context,
+        idSeed: Int,
+        title: String,
+        message: String,
+        highPriority: Boolean,
+        kind: String = "info",
+        blockId: String = "",
+        openTab: String = ""
+    ) {
         if (!canNotify(context)) return
         ensureChannel(context)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_VIVARIO, true)
+            if (openTab.isNotBlank()) putExtra(EXTRA_OPEN_TAB, openTab)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -70,6 +81,38 @@ object NotificationHelper {
             .setPriority(if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+
+        // Direct interactive check-in buttons on Android notification shade ("Feito Ideal" / "Fiz Piso")
+        if (kind == "block_checkin" && blockId.isNotBlank()) {
+            val idealIntent = Intent(context, CheckinActionReceiver::class.java).apply {
+                action = CheckinActionReceiver.ACTION_QUICK_CHECKIN
+                putExtra(CheckinActionReceiver.EXTRA_BLOCK_ID, blockId)
+                putExtra(CheckinActionReceiver.EXTRA_STATUS, "done_ideal")
+                putExtra(CheckinActionReceiver.EXTRA_NOTIF_ID, idSeed)
+            }
+            val idealPi = PendingIntent.getBroadcast(
+                context,
+                idSeed * 31 + 1,
+                idealIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val minIntent = Intent(context, CheckinActionReceiver::class.java).apply {
+                action = CheckinActionReceiver.ACTION_QUICK_CHECKIN
+                putExtra(CheckinActionReceiver.EXTRA_BLOCK_ID, blockId)
+                putExtra(CheckinActionReceiver.EXTRA_STATUS, "done_min")
+                putExtra(CheckinActionReceiver.EXTRA_NOTIF_ID, idSeed)
+            }
+            val minPi = PendingIntent.getBroadcast(
+                context,
+                idSeed * 31 + 2,
+                minIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            builder.addAction(0, "✓ Ideal", idealPi)
+            builder.addAction(0, "⚡ Piso", minPi)
+        }
 
         NotificationManagerCompat.from(context).notify(idSeed, builder.build())
     }

@@ -12,7 +12,10 @@ data class VivarioAlert(
     val ts: Long,
     val title: String,
     val message: String,
-    val priority: String
+    val priority: String,
+    val kind: String = "info",
+    val blockId: String = "",
+    val openTab: String = ""
 )
 
 data class PollResult(
@@ -47,6 +50,16 @@ object AlertClient {
             put("appKey", appKey)
         }
         return postJson(payload)
+    }
+
+    fun submitQuickCheckin(appKey: String, blockId: String, status: String): Boolean {
+        val payload = JSONObject().apply {
+            put("action", "vivarioQuickCheckin")
+            put("appKey", appKey)
+            put("blockId", blockId)
+            put("status", status)
+        }
+        return postJson(payload).ok
     }
 
     private fun postJson(payload: JSONObject): PollResult {
@@ -91,6 +104,9 @@ object AlertClient {
             ts = obj.optLong("ts", System.currentTimeMillis()),
             title = obj.optString("title", "Vivário Axie"),
             message = obj.optString("message", ""),
-            priority = obj.optString("priority", "default")
+            priority = obj.optString("priority", "default"),
+            kind = obj.optString("kind", "info"),
+            blockId = obj.optString("blockId", ""),
+            openTab = obj.optString("openTab", "")
         )
 }

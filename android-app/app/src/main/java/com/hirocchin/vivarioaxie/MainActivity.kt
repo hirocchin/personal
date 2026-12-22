@@ -96,8 +96,9 @@ class MainActivity : AppCompatActivity() {
         refreshStatusUi()
 
         val openedFromNotification = intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false) == true
-        if (openedFromNotification) {
-            openVivarioInCustomTab()
+        val openTab = intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB).orEmpty()
+        if (openedFromNotification || openTab.isNotBlank()) {
+            openVivarioInCustomTab(openTab)
         } else if (savedInstanceState == null && AppPrefs.isAutoOpen(this)) {
             openVivarioInCustomTab()
         }
@@ -107,9 +108,10 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val openedFromNotification = intent.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false)
+        val openTab = intent.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB).orEmpty()
         val isLauncherTap = intent.action == Intent.ACTION_MAIN
-        if (openedFromNotification || (isLauncherTap && AppPrefs.isAutoOpen(this))) {
-            openVivarioInCustomTab()
+        if (openedFromNotification || openTab.isNotBlank() || (isLauncherTap && AppPrefs.isAutoOpen(this))) {
+            openVivarioInCustomTab(openTab)
         }
     }
 
@@ -203,7 +205,10 @@ class MainActivity : AppCompatActivity() {
                             idSeed = alert.id.hashCode(),
                             title = alert.title,
                             message = alert.message,
-                            highPriority = alert.priority == "high"
+                            highPriority = alert.priority == "high",
+                            kind = alert.kind,
+                            blockId = alert.blockId,
+                            openTab = alert.openTab
                         )
                     }
                     if (maxTs > since) AppPrefs.setLastSeenTs(this, maxTs)
@@ -220,9 +225,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openVivarioInCustomTab() {
+    private fun openVivarioInCustomTab(openTab: String = "") {
         launchedCustomTab = true
-        val uri = Uri.parse(AppPrefs.VIVARIO_URL)
+        val targetUrl = if (openTab.isNotBlank()) {
+            "${AppPrefs.VIVARIO_URL}?open=${Uri.encode(openTab)}"
+        } else {
+            AppPrefs.VIVARIO_URL
+        }
+        val uri = Uri.parse(targetUrl)
         try {
             val colorParams = CustomTabColorSchemeParams.Builder()
                 .setToolbarColor(ContextCompat.getColor(this, R.color.bg_dark))

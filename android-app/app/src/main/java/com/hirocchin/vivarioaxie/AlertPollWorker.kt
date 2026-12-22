@@ -36,7 +36,10 @@ class AlertPollWorker(
                 idSeed = alert.id.hashCode(),
                 title = alert.title,
                 message = alert.message,
-                highPriority = alert.priority == "high"
+                highPriority = alert.priority == "high",
+                kind = alert.kind,
+                blockId = alert.blockId,
+                openTab = alert.openTab
             )
         }
 
