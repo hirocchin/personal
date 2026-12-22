@@ -9,6 +9,7 @@ object AppPrefs {
     private const val KEY_LAST_SEEN_TS = "last_seen_ts"
     private const val KEY_AUTO_OPEN = "auto_open"
     private const val KEY_LAST_SYNC = "last_sync"
+    private const val KEY_SESSION_TOKEN = "dash_session_token"
 
     const val DEFAULT_EXEC_URL =
         "https://script.google.com/macros/s/AKfycbxx3n3OhSa_jC-3UkkU0P2tkfjbFSSrD7jxsh6VDhMBaTjTPBRY7WbQJMXNe4RXp79mUA/exec"
@@ -22,6 +23,13 @@ object AppPrefs {
 
     fun setAppKey(context: Context, value: String) {
         prefs(context).edit().putString(KEY_APP_KEY, value.trim()).apply()
+    }
+
+    fun getSessionToken(context: Context): String =
+        prefs(context).getString(KEY_SESSION_TOKEN, "")?.trim().orEmpty()
+
+    fun setSessionToken(context: Context, token: String) {
+        prefs(context).edit().putString(KEY_SESSION_TOKEN, token.trim()).apply()
     }
 
     fun getLastSeenTs(context: Context): Long =

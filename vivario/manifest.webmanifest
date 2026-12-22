@@ -1,7 +1,7 @@
 {
-  "name": "Vivário Axie — Mentor de Execução Atômica",
-  "short_name": "Vivário Axie",
-  "description": "Conselho dos 5 Axies (Jesus, Papa, Sergio, Silvia e Juju) para rotina semanal e Google Calendar.",
+  "name": "Axie Agenda — Mentor de Execução Atômica",
+  "short_name": "Axie Agenda",
+  "description": "Conselho dos 5 Axies (Jarvis, Papa, Sergio, Silvia e Juju) para rotina semanal e Google Calendar.",
   "start_url": "/personal/vivario/",
   "scope": "/personal/vivario/",
   "display": "standalone",

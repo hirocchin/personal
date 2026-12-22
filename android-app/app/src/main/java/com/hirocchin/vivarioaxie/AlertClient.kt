@@ -95,6 +95,28 @@ object AlertClient {
         }
     }
 
+    fun createAppSession(appKey: String): String? {
+        val payload = JSONObject().apply {
+            put("action", "vivarioAppSession")
+            put("appKey", appKey)
+        }
+        return try {
+            val request = Request.Builder()
+                .url(AppPrefs.DEFAULT_EXEC_URL)
+                .post(payload.toString().toRequestBody(mediaType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful || body.isBlank()) return null
+                val json = JSONObject(body)
+                if (!json.optBoolean("ok", false)) return null
+                json.optString("token", "").takeIf { it.length >= 32 }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun postJson(payload: JSONObject): PollResult {
         return try {
             val request = Request.Builder()

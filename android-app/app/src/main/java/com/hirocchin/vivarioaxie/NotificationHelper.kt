@@ -25,7 +25,7 @@ object NotificationHelper {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Vivário Axie · Conselho",
+            "Axie Agenda · Conselho",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Avisos de rotina, conflitos de agenda e ajustes do Jarvis"
@@ -77,7 +77,7 @@ object NotificationHelper {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_axie)
             .setLargeIcon(largeIcon)
-            .setContentTitle(title.ifBlank { "Vivário Axie" })
+            .setContentTitle(title.ifBlank { "Axie Agenda" })
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)

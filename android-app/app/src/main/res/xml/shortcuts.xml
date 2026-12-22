@@ -44,4 +44,18 @@
             <extra android:name="open_tab" android:value="agenda" />
         </intent>
     </shortcut>
+
+    <shortcut
+        android:shortcutId="open_settings"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_settings_short"
+        android:shortcutLongLabel="@string/shortcut_settings_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hirocchin.vivarioaxie"
+            android:targetClass="com.hirocchin.vivarioaxie.MainActivity">
+            <extra android:name="open_tab" android:value="settings" />
+        </intent>
+    </shortcut>
 </shortcuts>

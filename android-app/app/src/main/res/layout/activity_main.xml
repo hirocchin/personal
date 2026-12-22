@@ -37,7 +37,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Vivário Axie"
+                    android:text="Axie Agenda"
                     android:textColor="@color/text_primary"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -55,7 +55,7 @@
             android:id="@+id/btnOpenVivario"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="Abrir Vivário Axie"
+            android:text="Abrir Axie Agenda"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="16sp"
@@ -143,7 +143,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:checked="true"
-                android:text="Abrir o Vivário direto ao tocar no ícone"
+                android:text="Abrir o Axie Agenda direto ao tocar no ícone"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp" />
 
@@ -195,7 +195,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Dica: se o Android pausar apps em segundo plano, abra Configurações do aparelho → Apps → Vivário Axie → Bateria → Sem restrições."
+            android:text="Dica: se o Android pausar apps em segundo plano, abra Configurações do aparelho → Apps → Axie Agenda → Bateria → Sem restrições."
             android:textColor="@color/text_muted"
             android:textSize="11.5sp" />
 

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Vivário Axie</string>
+    <string name="app_name">Axie Agenda</string>
     <string name="shortcut_chat_short">Chat</string>
     <string name="shortcut_chat_long">Chat com o Conselho</string>
     <string name="shortcut_hoje_short">Hoje</string>
-    <string name="shortcut_hoje_long">Cartão Hoje e Foco</string>
+    <string name="shortcut_hoje_long">Cartão Hoje</string>
     <string name="shortcut_agenda_short">Agenda</string>
     <string name="shortcut_agenda_long">Abrir Agenda Semanal</string>
+    <string name="shortcut_settings_short">Config.</string>
+    <string name="shortcut_settings_long">Configurações do App</string>
     <string name="tile_jarvis_label">Jarvis</string>
 </resources>

@@ -2,16 +2,12 @@ package com.hirocchin.vivarioaxie
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.browser.customtabs.CustomTabColorSchemeParams
-import androidx.browser.customtabs.CustomTabsIntent
-import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
@@ -22,8 +18,12 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_SETTINGS = "open_settings"
+    }
+
     private val executor = Executors.newSingleThreadExecutor()
-    private var launchedCustomTab = false
+    private var launchedAppView = false
 
     private lateinit var tvStatus: TextView
     private lateinit var tvLastSync: TextView
@@ -60,7 +60,7 @@ class MainActivity : AppCompatActivity() {
         swAutoOpen.isChecked = AppPrefs.isAutoOpen(this)
 
         findViewById<MaterialButton>(R.id.btnOpenVivario).setOnClickListener {
-            openVivarioInCustomTab()
+            openAxieAgendaFullscreen()
         }
 
         swAutoOpen.setOnCheckedChangeListener { _, checked ->
@@ -95,38 +95,46 @@ class MainActivity : AppCompatActivity() {
         }
         refreshStatusUi()
 
+        val forceSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true ||
+            intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB) == "settings"
         val openedFromNotification = intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false) == true
         val openTab = intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB).orEmpty()
-        if (openedFromNotification || openTab.isNotBlank()) {
-            openVivarioInCustomTab(openTab)
-        } else if (savedInstanceState == null && AppPrefs.isAutoOpen(this)) {
-            openVivarioInCustomTab()
+        val hasKey = AppPrefs.getAppKey(this).length >= 8
+
+        if (!forceSettings) {
+            if (openedFromNotification || (openTab.isNotBlank() && openTab != "settings")) {
+                openAxieAgendaFullscreen(openTab)
+            } else if (savedInstanceState == null && hasKey && AppPrefs.isAutoOpen(this)) {
+                openAxieAgendaFullscreen()
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val forceSettings = intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) ||
+            intent.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB) == "settings"
+        if (forceSettings) return
         val openedFromNotification = intent.getBooleanExtra(NotificationHelper.EXTRA_OPEN_VIVARIO, false)
         val openTab = intent.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB).orEmpty()
         val isLauncherTap = intent.action == Intent.ACTION_MAIN
-        if (openedFromNotification || openTab.isNotBlank() || (isLauncherTap && AppPrefs.isAutoOpen(this))) {
-            openVivarioInCustomTab(openTab)
+        val hasKey = AppPrefs.getAppKey(this).length >= 8
+        if (openedFromNotification || openTab.isNotBlank() || (isLauncherTap && hasKey && AppPrefs.isAutoOpen(this))) {
+            openAxieAgendaFullscreen(openTab)
         }
     }
 
     override fun onRestart() {
         super.onRestart()
-        // If user returned from Custom Tab via Back button, show settings screen;
-        // if user left to Home screen and tapped app icon again, open Vivário directly!
-        if (!launchedCustomTab && AppPrefs.isAutoOpen(this)) {
-            openVivarioInCustomTab()
+        if (!launchedAppView && AppPrefs.getAppKey(this).length >= 8 && AppPrefs.isAutoOpen(this)) {
+            openAxieAgendaFullscreen()
         }
     }
 
     override fun onResume() {
         super.onResume()
-        launchedCustomTab = false
+        launchedAppView = false
         refreshStatusUi()
     }
 
@@ -225,27 +233,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openVivarioInCustomTab(openTab: String = "") {
-        launchedCustomTab = true
-        val targetUrl = if (openTab.isNotBlank()) {
-            "${AppPrefs.VIVARIO_URL}?open=${Uri.encode(openTab)}"
-        } else {
-            AppPrefs.VIVARIO_URL
+    private fun openAxieAgendaFullscreen(openTab: String = "") {
+        launchedAppView = true
+        val i = Intent(this, WebViewActivity::class.java).apply {
+            if (openTab.isNotBlank() && openTab != "settings") {
+                putExtra(NotificationHelper.EXTRA_OPEN_TAB, openTab)
+            }
         }
-        val uri = Uri.parse(targetUrl)
-        try {
-            val colorParams = CustomTabColorSchemeParams.Builder()
-                .setToolbarColor(ContextCompat.getColor(this, R.color.bg_dark))
-                .setNavigationBarColor(ContextCompat.getColor(this, R.color.bg_dark))
-                .build()
-            val tabsIntent = CustomTabsIntent.Builder()
-                .setDefaultColorSchemeParams(colorParams)
-                .setShowTitle(false)
-                .setUrlBarHidingEnabled(true)
-                .build()
-            tabsIntent.launchUrl(this, uri)
-        } catch (_: Exception) {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        }
+        startActivity(i)
     }
 }
