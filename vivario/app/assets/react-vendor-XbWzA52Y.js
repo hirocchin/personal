@@ -1,4 +1,4 @@
-import{g as qa}from"./pixi-vendor-O9vSqO0W.js";var Vi={exports:{}},L={};/**
+import{g as qa}from"./pixi-vendor-9CYYgWtY.js";var Vi={exports:{}},L={};/**
  * @license React
  * react.production.min.js
  *
