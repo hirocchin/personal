@@ -1,31 +1,25 @@
-# Integração Google Apps Script — Vivário Axie (v2)
+# Backend da Axie Agenda (Google Apps Script)
 
-Este módulo conecta o **Vivário Axie** ao seu **Google Calendar** (`America/Sao_Paulo`), ao **Google Drive** (`TODO.md` + `harness_estado-atual.md`), à **Gemini API**, à **autonomia Nível 1 do Jesus em segundo plano** e às **notificações push no celular (via ntfy.sh)** — mantendo zero segredos ou dados pessoais no GitHub.
+O backend inteiro é um arquivo só, o `Dashboards_Backend`, que vive no Apps Script e no Drive.
 
-## Passo a passo (4 minutos)
+## Atualizar
+1. No Apps Script, substitua todo o conteúdo do arquivo principal pelo `Dashboards_Backend.gs` novo e salve.
+2. Execute `vivarioRelerRegras` uma vez no editor. Ela limpa o cache das regras do Drive.
+3. **Implantar → Gerenciar implantações → Editar → Nova versão → Implantar.** A URL continua a mesma.
+4. Só depois publique o app. O app novo precisa do backend `2026-12-23` ou mais recente.
 
-1. Abra o projeto do Google Apps Script ligado à sua `EXEC_URL` (em `assets/core.js`).
-2. Crie (ou substitua) o arquivo `Vivario.gs` colando o código de [`vivario_apps_script.gs`](./vivario_apps_script.gs).
-3. No arquivo principal (`Code.gs`), dentro do `switch (action)` do `doPost(e)` (depois da validação do login Google), adicione estas 3 linhas:
+Os gatilhos já instalados continuam valendo. `vivarioInstallTriggers` só é necessário se eles não existirem.
 
-```javascript
-case 'vivarioSyncCalendar':  return jsonOut(vivarioHandleSyncCalendar_(body));
-case 'vivarioCouncil':       return jsonOut(vivarioHandleCouncil_(body));
-case 'vivarioApplyCalendar': return jsonOut(vivarioHandleApplyCalendar_(body));
-```
+## Propriedades do script
+Segredos ficam somente aqui, nunca no GitHub.
 
-4. Em **Configurações do Projeto → Propriedades do script**, configure:
-   - `GEMINI_API_KEY`: sua chave da Gemini API (`gemini-2.5-flash`).
-   - `VIVARIO_TODO_FILE_ID`: ID do seu `TODO.md` na raiz do Drive (permite que os Axies leiam prioridades e prazos efetivos automaticamente).
-   - `VIVARIO_HARNESS_FILE_ID`: ID do seu `harness_estado-atual.md` em `_AI_Systems/Antigravity/03_Harness/`.
-   - `VIVARIO_AUTO_LEVEL1`: `true` (permite que o Jesus remaneje blocos `[Vivário]` sozinho em conflitos sem precisar esperar você abrir o app).
-   - `VIVARIO_NTFY_TOPIC`: escolha um nome secreto qualquer (ex.: `vivario-seu-codigo-secreto`), instale o app gratuito **ntfy** no celular (Android/iOS) e assine esse mesmo tópico para receber **notificações push instantâneas** sem Telegram!
-   - `VIVARIO_APP_URL`: `https://hirocchin.github.io/personal/vivario/` (ao tocar na notificação, abre direto o Vivário).
-   - *(Opcional)* `VIVARIO_INTELI_CALENDAR_ID`: ID da agenda institucional do Inteli (somente leitura).
-   - *(Opcional)* `VIVARIO_EMAIL_NOTIFY`: `true` se também quiser receber resumo por e-mail.
+| Propriedade | Para que serve |
+|---|---|
+| `GEMINI_API_KEY` | IA dos agentes, no plano gratuito |
+| `VIVARIO_MODELO_AGENTES`, `VIVARIO_MODELO_ARBITRO` | modelo específico, opcional |
 
-5. Clique em **Implantar → Gerenciar implantações → Editar → Nova versão → Implantar** (aceite as permissões do Google Calendar e Google Drive na primeira vez).
-6. Para ligar a **automação 24h**, selecione `vivarioInstallTriggers` no topo do editor e clique em **Executar** uma vez (ativa o monitor de 15 em 15 min com custo zero de tokens quando a agenda não muda, além dos lembretes de segunda 07h30 e sexta 16h20).
-
-## Instalar o Vivário como aplicativo no celular (PWA)
-Abra `https://hirocchin.github.io/personal/vivario/` no Chrome (Android) ou Safari (iOS) e toque em **Adicionar à tela inicial** (ele abre em tela cheia com ícone próprio do Jesus).
+## Como o conselho funciona
+Cada agente é uma chamada separada, com as próprias regras do Drive e os próprios dados.
+Triagem → posições independentes → réplicas, só se houver conflito → decisão do Jarvis → verificador de regras em código → uma correção, se precisar.
+Nada vai ao Calendar sem passar pelo verificador e, fora do Nível 1, pela aprovação do dono.
+Ajustes de Nível 1 são aplicados sozinhos, com registro no chat e Desfazer, mesmo quando a rodada começou por uma mudança na agenda.

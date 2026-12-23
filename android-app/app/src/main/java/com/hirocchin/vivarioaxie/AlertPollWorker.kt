@@ -28,20 +28,7 @@ class AlertPollWorker(
             return if (res.error == "AUTH") Result.success() else Result.retry()
         }
 
-        var maxTs = sinceTs
-        for (alert in res.alerts) {
-            if (alert.ts > maxTs) maxTs = alert.ts
-            NotificationHelper.showAlert(
-                context = ctx,
-                idSeed = alert.id.hashCode(),
-                title = alert.title,
-                message = alert.message,
-                highPriority = alert.priority == "high",
-                kind = alert.kind,
-                blockId = alert.blockId,
-                openTab = alert.openTab
-            )
-        }
+        val maxTs = NotificationHelper.deliver(ctx, res, sinceTs)
 
         if (maxTs > sinceTs) {
             AppPrefs.setLastSeenTs(ctx, maxTs)

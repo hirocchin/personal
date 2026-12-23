@@ -84,7 +84,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Cole abaixo a chave gerada no Apps Script para ativar alertas nativos a cada 15 min."
+                android:text="Cole abaixo a chave gerada no Apps Script para ativar o aviso no fim de cada atividade."
                 android:textColor="@color/text_primary"
                 android:textSize="13sp" />
 

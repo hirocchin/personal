@@ -11,6 +11,7 @@ class DirectReplyReceiver : BroadcastReceiver() {
         val results = RemoteInput.getResultsFromIntent(intent)
         val text = results?.getCharSequence(KEY_DIRECT_REPLY)?.toString()?.trim().orEmpty()
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, NotificationHelper.QUICK_PROMPT_NOTIF_ID)
+        val blockId = intent.getStringExtra(EXTRA_BLOCK_ID).orEmpty()
         if (text.isBlank()) return
 
         val appKey = AppPrefs.getAppKey(context)
@@ -27,7 +28,7 @@ class DirectReplyReceiver : BroadcastReceiver() {
         val appCtx = context.applicationContext
         Executors.newSingleThreadExecutor().execute {
             try {
-                val res = AlertClient.sendDirectCommand(appKey, text)
+                val res = AlertClient.sendDirectCommand(appKey, text, blockId)
                 val msg = if (res.ok) res.reply else "Não foi possível enviar (${res.error ?: "erro"})."
                 NotificationHelper.showDirectReplyConfirmation(appCtx, notifId, msg)
             } finally {
@@ -40,5 +41,6 @@ class DirectReplyReceiver : BroadcastReceiver() {
         const val ACTION_DIRECT_REPLY = "com.hirocchin.vivarioaxie.ACTION_DIRECT_REPLY"
         const val KEY_DIRECT_REPLY = "key_jarvis_direct_reply"
         const val EXTRA_NOTIF_ID = "notif_id"
+        const val EXTRA_BLOCK_ID = "block_id"
     }
 }

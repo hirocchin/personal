@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
             WorkScheduler.ensureScheduled(this)
             WorkScheduler.triggerImmediateCheck(this)
             refreshStatusUi()
-            Toast.makeText(this, "Chave salva! Monitor de notificações ativo (15 min).", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Chave salva! Avisos ativos.", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<MaterialButton>(R.id.btnTestAlert).setOnClickListener {
@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
 
         if (AppPrefs.getAppKey(this).isNotBlank()) {
             WorkScheduler.ensureScheduled(this)
+            WorkScheduler.triggerImmediateCheck(this) // atualiza os alarmes de fim ao abrir
         }
         refreshStatusUi()
 
@@ -150,7 +151,7 @@ class MainActivity : AppCompatActivity() {
         tvStatus.text = when {
             !hasKey -> "Pendente: cole a chave de vivarioGerarChaveApp para ligar as notificações nativas."
             !hasPerm -> "Chave salva, mas falta permitir notificações neste aparelho. Toque em Salvar e ativar."
-            else -> "Ativo! O app verifica novos alertas do Jarvis a cada 15 min direto no seu Apps Script."
+            else -> "Ativo! O fim de cada atividade avisa na hora. Os outros avisos chegam a cada 15 min ou mais."
         }
         tvLastSync.text = "Última verificação: ${AppPrefs.getLastSync(this)}"
     }
@@ -205,20 +206,7 @@ class MainActivity : AppCompatActivity() {
             val nowStr = SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date())
             runOnUiThread {
                 if (res.ok) {
-                    var maxTs = since
-                    for (alert in res.alerts) {
-                        if (alert.ts > maxTs) maxTs = alert.ts
-                        NotificationHelper.showAlert(
-                            context = this,
-                            idSeed = alert.id.hashCode(),
-                            title = alert.title,
-                            message = alert.message,
-                            highPriority = alert.priority == "high",
-                            kind = alert.kind,
-                            blockId = alert.blockId,
-                            openTab = alert.openTab
-                        )
-                    }
+                    val maxTs = NotificationHelper.deliver(this, res, since)
                     if (maxTs > since) AppPrefs.setLastSeenTs(this, maxTs)
                     val label = if (res.alerts.isEmpty()) "nenhum alerta pendente" else "${res.alerts.size} alerta(s) exibido(s)"
                     AppPrefs.setLastSync(this, "$nowStr · $label")

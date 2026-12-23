@@ -21,7 +21,8 @@ data class VivarioAlert(
 data class PollResult(
     val ok: Boolean,
     val alerts: List<VivarioAlert> = emptyList(),
-    val error: String? = null
+    val error: String? = null,
+    val ends: List<BlockEnd>? = null
 )
 
 data class DirectCommandResult(
@@ -58,21 +59,23 @@ object AlertClient {
         return postJson(payload)
     }
 
-    fun submitQuickCheckin(appKey: String, blockId: String, status: String): Boolean {
+    fun submitQuickCheckin(appKey: String, blockId: String, status: String, relacao: String): PollResult {
         val payload = JSONObject().apply {
             put("action", "vivarioQuickCheckin")
             put("appKey", appKey)
             put("blockId", blockId)
             put("status", status)
+            if (relacao.isNotBlank()) put("relacao", relacao)
         }
-        return postJson(payload).ok
+        return postJson(payload)
     }
 
-    fun sendDirectCommand(appKey: String, text: String): DirectCommandResult {
+    fun sendDirectCommand(appKey: String, text: String, blockId: String = ""): DirectCommandResult {
         val payload = JSONObject().apply {
             put("action", "vivarioDirectCommand")
             put("appKey", appKey)
             put("text", text)
+            if (blockId.isNotBlank()) put("blockId", blockId)
         }
         return try {
             val request = Request.Builder()
@@ -146,7 +149,7 @@ object AlertClient {
                 if (single != null) {
                     list.add(parseAlert(single))
                 }
-                PollResult(ok = true, alerts = list)
+                PollResult(ok = true, alerts = list, ends = BlockAlarms.parse(json.optJSONArray("fins")))
             }
         } catch (e: Exception) {
             PollResult(ok = false, error = e.message ?: "Falha de rede")
