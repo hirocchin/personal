@@ -46,6 +46,15 @@ object AppPrefs {
         prefs(context).edit().putBoolean(KEY_AUTO_OPEN, enabled).apply()
     }
 
+    /** Marca gravada na hora, para saber depois se o envio chegou a começar. */
+    fun setReplySent(context: Context, id: String, sent: Boolean) {
+        val e = prefs(context).edit()
+        if (sent) e.putBoolean("reply_$id", true) else e.remove("reply_$id")
+        e.commit()
+    }
+
+    fun isReplySent(context: Context, id: String): Boolean = prefs(context).getBoolean("reply_$id", false)
+
     fun getLastSync(context: Context): String =
         prefs(context).getString(KEY_LAST_SYNC, "ainda não executada").orEmpty()
 

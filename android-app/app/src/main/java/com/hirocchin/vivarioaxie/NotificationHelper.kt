@@ -226,8 +226,12 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).notify(QUICK_PROMPT_NOTIF_ID, builder.build())
     }
 
+    fun showDirectReplyConfirmation(context: Context, idSeed: Int, replyText: String) =
+        showReplyStatus(context, idSeed, "Jarvis respondeu", replyText)
+
+    /** Atualiza a própria notificação respondida. É isso que faz o Android parar de mostrar o carregando. */
     @SuppressLint("MissingPermission")
-    fun showDirectReplyConfirmation(context: Context, idSeed: Int, replyText: String) {
+    fun showReplyStatus(context: Context, idSeed: Int, title: String, replyText: String, silent: Boolean = false) {
         if (!canNotify(context)) return
         ensureChannel(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -245,7 +249,8 @@ object NotificationHelper {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_axie)
             .setLargeIcon(largeIcon)
-            .setContentTitle("Jarvis respondeu")
+            .setContentTitle(title)
+            .setSilent(silent)
             .setContentText(replyText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(replyText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

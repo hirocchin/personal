@@ -5,6 +5,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 data class VivarioAlert(
@@ -28,7 +31,10 @@ data class PollResult(
 data class DirectCommandResult(
     val ok: Boolean,
     val reply: String = "",
-    val error: String? = null
+    val error: String? = null,
+    /** Nem chegou a conectar, então pode tentar de novo sem risco de duplicar. */
+    val notSent: Boolean = false,
+    val timedOut: Boolean = false
 )
 
 object AlertClient {
@@ -41,6 +47,9 @@ object AlertClient {
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
+
+    /** A resposta do Jarvis passa pela IA e pode demorar mais que uma consulta comum. */
+    private val replyClient: OkHttpClient by lazy { client.newBuilder().readTimeout(100, TimeUnit.SECONDS).build() }
 
     fun pollAlerts(appKey: String, sinceTs: Long): PollResult {
         val payload = JSONObject().apply {
@@ -82,7 +91,7 @@ object AlertClient {
                 .url(AppPrefs.DEFAULT_EXEC_URL)
                 .post(payload.toString().toRequestBody(mediaType))
                 .build()
-            client.newCall(request).execute().use { response ->
+            replyClient.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful || body.isBlank()) {
                     return DirectCommandResult(ok = false, error = "HTTP ${response.code}")
@@ -93,6 +102,12 @@ object AlertClient {
                 }
                 DirectCommandResult(ok = true, reply = json.optString("reply", "Comando recebido pelo Jarvis!"))
             }
+        } catch (e: UnknownHostException) {
+            DirectCommandResult(ok = false, error = "sem conexão", notSent = true)
+        } catch (e: ConnectException) {
+            DirectCommandResult(ok = false, error = "sem conexão", notSent = true)
+        } catch (e: SocketTimeoutException) {
+            DirectCommandResult(ok = false, error = "demorou demais", timedOut = true)
         } catch (e: Exception) {
             DirectCommandResult(ok = false, error = e.message ?: "Falha de rede")
         }

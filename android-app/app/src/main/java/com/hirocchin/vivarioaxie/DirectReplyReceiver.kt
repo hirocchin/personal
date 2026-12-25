@@ -4,37 +4,28 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
-import java.util.concurrent.Executors
 
+/**
+ * Recebe o texto escrito na notificação. O Android encerra um receptor que passa de uns 10 segundos, e a resposta
+ * do Jarvis costuma levar mais que isso, então aqui só se guarda a mensagem. Quem envia é o DirectReplyWorker.
+ */
 class DirectReplyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val results = RemoteInput.getResultsFromIntent(intent)
-        val text = results?.getCharSequence(KEY_DIRECT_REPLY)?.toString()?.trim().orEmpty()
+        val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_DIRECT_REPLY)?.toString()?.trim().orEmpty()
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, NotificationHelper.QUICK_PROMPT_NOTIF_ID)
         val blockId = intent.getStringExtra(EXTRA_BLOCK_ID).orEmpty()
-        if (text.isBlank()) return
 
-        val appKey = AppPrefs.getAppKey(context)
-        if (appKey.length < 8) {
-            NotificationHelper.showDirectReplyConfirmation(
-                context,
-                notifId,
-                "Configure sua chave no app Vivário Axie para responder pela barra."
-            )
+        // A notificação só para de carregar quando é atualizada, então todo caminho daqui atualiza
+        if (text.isBlank()) {
+            NotificationHelper.showReplyStatus(context, notifId, "Jarvis", "A mensagem chegou vazia. Escreva de novo.")
             return
         }
-
-        val pendingResult = goAsync()
-        val appCtx = context.applicationContext
-        Executors.newSingleThreadExecutor().execute {
-            try {
-                val res = AlertClient.sendDirectCommand(appKey, text, blockId)
-                val msg = if (res.ok) res.reply else "Não foi possível enviar (${res.error ?: "erro"})."
-                NotificationHelper.showDirectReplyConfirmation(appCtx, notifId, msg)
-            } finally {
-                pendingResult.finish()
-            }
+        if (AppPrefs.getAppKey(context).length < 8) {
+            NotificationHelper.showReplyStatus(context, notifId, "Jarvis", "Configure sua chave no app Axie Agenda para responder pela barra.")
+            return
         }
+        NotificationHelper.showReplyStatus(context, notifId, "Enviando ao Jarvis", "\"$text\"", silent = true)
+        DirectReplyWorker.enqueue(context, text, notifId, blockId)
     }
 
     companion object {
